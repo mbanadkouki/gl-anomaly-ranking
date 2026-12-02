@@ -29,7 +29,7 @@
 
 **Where:** Ch. 3, feature engineering → entry-level vs line-level fields. Limitation L1 in Ch. 5.
 
-**Check before use:** the code guard is in the notebook (cell_02_04), not yet inside `src/encode.py` `entry_table`. If you write "the code stops with an error on a ledger with mixed tax rates", first move the check into `entry_table` (proposed in chat, 26 Nov).
+**Check before use:** the guard is inside `src/encode.py` `entry_table` (stops with a ValueError on a ledger with mixed tax rates; test `test_entry_table_stops_on_mixed_entry_fields`); notebook 02 only shows the counts (cell_02_03). cell_02_04 was removed on 2 Dec 2026.
 
 ---
 

@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .encode import sort_lines
+from .encode import check_same_entries, sort_lines
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
 TEMPLATES = ("tc", "bak")
@@ -37,7 +37,9 @@ def line_part(lines: pd.DataFrame, template: str) -> pd.Series:
 
 
 def build_sentences(lines: pd.DataFrame, meta: pd.DataFrame, template: str) -> pd.Series:
-    """One sentence per entry, in meta.parquet row order."""
+    """One sentence per entry, in meta.parquet row order (stops if lines and meta hold
+    different entries, so that no entry gets an empty sentence)."""
+    check_same_entries(lines, meta)
     sl = sort_lines(lines)                                  # D9 order
     parts = line_part(sl, template)
     if template == "tc":

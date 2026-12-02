@@ -1,5 +1,10 @@
-"""Tests for the notebook-02 review changes of 26 Nov 2026 (entry amount, entry-level guard,
-save / load with row-order check, Wilson interval)."""
+"""Tests for src/encode.py and the helpers of notebook 02: entry amount, the guards that stop on
+mismatched inputs, save / load with the row-order check, the Wilson interval, and the structure
+of the one-hot matrix (moved here from notebook 02, section 8, on 2 Dec 2026: these checks test
+the code, not the data, so they run on a small hand-made ledger).
+
+Run from the project root:  python -m pytest tests -q
+"""
 import numpy as np
 import pandas as pd
 import pytest
@@ -55,3 +60,75 @@ def test_wilson_interval_contains_rate_and_handles_zero():
     lo, hi = wilson_interval([0, 5, 50], [25, 100, 100])
     p = np.array([0, 0.05, 0.5])
     assert (lo <= p).all() and (p <= hi).all() and lo[0] == 0 and hi[0] > 0
+
+
+# ---------------------------------------------------------------- structure of the one-hot matrix
+def _ledger():
+    """Five entries over two fiscal years with 2, 3 and 4 lines. The CSV order of e2 is credit
+    first, so the D9 sort is exercised; meta lists the entries in another order than the CSV."""
+    rows = [
+        # posting_id, entered, account, side, amount, user
+        ("e1", "2023-03-01 09:00", 3400, "D", 100.0, "Alice"), ("e1", "2023-03-01 09:00", 1600, "C", 100.0, "Alice"),
+        ("e2", "2023-06-03 19:30", 1600, "C", 238.0, "Bob"), ("e2", "2023-06-03 19:30", 3400, "D", 200.0, "Bob"),
+        ("e2", "2023-06-03 19:30", 1576, "D", 38.0, "Bob"),
+        ("e3", "2024-02-05 10:00", 1600, "D", 50.0, "Alice"), ("e3", "2024-02-05 10:00", 1100, "C", 50.0, "Alice"),
+        ("e4", "2024-07-07 07:15", 3400, "D", 900.0, "Max"), ("e4", "2024-07-07 07:15", 1576, "D", 171.0, "Max"),
+        ("e4", "2024-07-07 07:15", 2020, "D", 29.0, "Max"), ("e4", "2024-07-07 07:15", 1600, "C", 1100.0, "Max"),
+        ("e5", "2023-11-20 12:00", 1600, "D", 70.0, "Bob"), ("e5", "2023-11-20 12:00", 1100, "C", 70.0, "Bob"),
+    ]
+    lines = pd.DataFrame(rows, columns=["posting_id", "entered_date", "gl_account", "cd_flag", "amount", "user"])
+    lines["entered_date"] = pd.to_datetime(lines["entered_date"])
+    lines["document_date"] = lines["entered_date"].dt.normalize() - pd.to_timedelta(
+        lines["posting_id"].map({"e1": 0, "e2": 3, "e3": 12, "e4": 40, "e5": 1}), unit="D")
+    lines["fy"] = lines["entered_date"].dt.year
+    lines["tax_rate"] = 0.19
+    lines["promptly"] = 1
+    lines["weekend"] = np.select([lines["entered_date"].dt.dayofweek == 5, lines["entered_date"].dt.dayofweek == 6], [1, 2], 0)
+    lines["nwh"] = ((lines["entered_date"].dt.hour < 8) | (lines["entered_date"].dt.hour >= 18)).astype(int)
+    order = ["e3", "e1", "e5", "e4", "e2"]                       # meta order != CSV order
+    meta = pd.DataFrame({"posting_id": order,
+                         "fy": [lines.loc[lines.posting_id == p, "fy"].iloc[0] for p in order],
+                         "n_lines": [int((lines.posting_id == p).sum()) for p in order]})
+    return lines, meta
+
+
+def test_onehot_structure():
+    lines, meta = _ledger()
+    X, info, _, _, _ = fe.build_onehot(lines, meta)
+    names = [f["name"] for f in info]
+    col = {n: i for i, n in enumerate(names)}
+    dense = X.toarray()
+    assert np.isfinite(dense).all()
+    for s in range(1, fe.MAX_LINES + 1):
+        acct = [i for i, n in enumerate(names) if n.startswith(f"s{s}_acct_")]
+        side = [i for i, n in enumerate(names) if n.startswith(f"s{s}_cd_")]
+        assert (dense[:, acct].sum(axis=1) == 1).all()            # one account category per slot
+        assert (dense[:, side].sum(axis=1) == 1).all()            # one side category per slot
+        filled = dense[:, col[f"s{s}_acct_PAD"]] == 0
+        assert (filled == (meta["n_lines"].to_numpy() >= s)).all()  # padding matches the number of lines
+        amt = dense[filled, col[f"s{s}_amount"]]
+        assert (amt >= 0).all() and (amt <= 1 + 1e-6).all()        # scaled per year into [0, 1]
+    for prefix in ["user_", "weekend_"]:
+        idx = [i for i, n in enumerate(names) if n.startswith(prefix)]
+        assert (dense[:, idx].sum(axis=1) == 1).all()             # one user / weekend category per entry
+    for nm in ["lag_days", "nwh_dist"]:
+        assert (dense[:, col[nm]] >= 0).all() and (dense[:, col[nm]] <= 1 + 1e-6).all()
+
+
+def test_onehot_rows_follow_meta_and_d9_order():
+    lines, meta = _ledger()
+    X, info, _, _, _ = fe.build_onehot(lines, meta)
+    col = {f["name"]: i for i, f in enumerate(info)}
+    dense = X.toarray()
+    row = {p: i for i, p in enumerate(meta["posting_id"])}
+    assert dense[row["e4"], col["s4_acct_PAD"]] == 0              # the only 4-line entry fills slot 4
+    assert (np.delete(dense[:, col["s4_acct_PAD"]], row["e4"]) == 1).all()
+    assert dense[row["e2"], col["s1_cd_D"]] == 1                  # stored credit first, D9 puts a debit first
+    assert dense[row["e2"], col["s1_acct_1576"]] == 1             # debits sorted by account number
+    assert dense[row["e4"], col["user_Max"]] == 1
+
+
+def test_build_onehot_stops_on_different_entries():
+    lines, meta = _ledger()
+    with pytest.raises(ValueError, match="rerun notebook 01"):
+        fe.build_onehot(lines, meta[meta["posting_id"] != "e5"])

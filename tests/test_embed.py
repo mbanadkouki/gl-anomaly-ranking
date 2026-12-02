@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import embed  # noqa: E402
@@ -28,6 +29,11 @@ def test_tc_sentence_uses_d9_order_names_and_semicolons():
     assert s.iloc[1] == ("Debit Deductible input tax, 19%; Debit Cost of merchandise, 19% input tax; "
                          "Credit Trade payables.")
     assert s.iloc[0] == "Debit Trade payables; Credit Bank (Postbank)."
+
+
+def test_build_sentences_stops_on_different_entries():
+    with pytest.raises(ValueError, match="rerun notebook 01"):
+        embed.build_sentences(LINES, pd.DataFrame({"posting_id": ["e_2", "a_1", "x_9"]}), "tc")
 
 
 def test_bak_sentence_is_bakumenko_format_with_codes():

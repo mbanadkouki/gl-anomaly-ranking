@@ -77,7 +77,8 @@ gl-anomaly-ranking/
 - Time features are derived from the raw timestamps: `weekend` and `nwh` (group `calendar_flags`) and a continuous `lag_days`; `promptly` is built but switched off (D4). Each feature group can be switched on or off per run by name (`fe.ABLATIONS`).
 - Design decisions (D1–D13) with options and rationale: `results/feature_engineering_plan.md`.
 - The raw CSV is never modified. Storage formats: Parquet for tables, `.npy` for dense arrays, `.npz` for sparse matrices and CSV for results (one file per notebook, overwritten on each run). No pickle.
-- Run order: notebooks 01 → 10. Rerun notebook 02 whenever `src/encode.py` changes; `load_encoding` stops if the matrix rows do not match `meta.parquet`. The reported results come from one final run of the final code.
+- Run order: notebooks 01 → 10. Rerun notebook 01 whenever the raw CSV changes, and notebook 02 whenever `src/encode.py` changes. The reported results come from one final run of the final code.
+- Checks: the notebooks show results (printed numbers and tables) and do not stop on them; notebook 01 ends with one table of key figures against the dataset paper, read it after every run. Where a mismatch would give wrong numbers without any error, a function in `src/` stops with a `ValueError` that says what to rerun: lines vs `meta.parquet` (`build_onehot`, `build_sentences`), a field that is not constant inside an entry (`entry_table`), matrix rows vs `meta.parquet` (`load_encoding`), LOF k too small for the loaded setting (`detectors.run`). Checks of the code itself (e.g. the structure of the one-hot matrix) are tests in `tests/`.
 
 ## Run
 
@@ -90,7 +91,7 @@ Then run the notebooks in `notebooks/` in order (01, 02, …). Each notebook fin
 
 ## Naming
 
-Notebooks are named by process step, not by week: `NN_step_name.ipynb` (`01_jets_meta`, `02_encoding_onehot`, `03_baselines`, …). Every code cell starts with a label comment `# cell_NN_KK` (notebook NN, code cell KK, e.g. `cell_02_07` = 7th code cell of notebook 02); the same label is the cell's Jupyter id. Labels run in cell order. Until the thesis text cites a label, inserting a cell means renumbering the notebook in order; once the thesis cites labels of a notebook, its labels are fixed and a new cell gets a letter suffix (`cell_02_07a`) so that existing references stay valid. Reusable modules in `src/` have no prefix. Only weekly reports and notes in `results/` carry a week prefix (`week01_`, `week02_`, …).
+Notebooks are named by process step, not by week: `NN_step_name.ipynb` (`01_jets_meta`, `02_encoding_onehot`, `03_baselines`, …). Every code cell starts with a label comment `# cell_NN_KK` (notebook NN, code cell KK, e.g. `cell_02_07` = 7th code cell of notebook 02); the same label is the cell's Jupyter id. Labels run in cell order. Until the thesis text cites a label, inserting a cell means renumbering the notebook in order; once the thesis cites labels of a notebook, its labels are fixed and a new cell gets a letter suffix (`cell_02_07a`) so that existing references stay valid, and a deleted cell leaves its label unused (e.g. `cell_02_04`, removed on 2 Dec 2026). Reusable modules in `src/` have no prefix. Only weekly reports and notes in `results/` carry a week prefix (`week01_`, `week02_`, …).
 
 ## Status
 

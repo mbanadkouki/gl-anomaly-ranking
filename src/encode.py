@@ -11,6 +11,11 @@ Design decisions are documented in the Decisions sheet of Thesis_Execution_Plan.
 
 Everything is aligned to the row order of data/derived/meta.parquet (posting_id).
 Fitted parameters are stored as JSON (no pickle).
+
+Checks: the functions stop with a ValueError only where a mismatch would otherwise give wrong
+numbers without any error (lines and meta from different runs, a field that is not constant
+inside an entry, a stored matrix whose rows are not the rows of meta). The structure of the
+matrix is checked by the tests in tests/test_encode_io.py, not in the notebooks.
 """
 from __future__ import annotations
 
@@ -107,13 +112,21 @@ class Scaler:
 
 
 # ---------------------------------------------------------------- entry table
+def check_same_entries(lines: pd.DataFrame, meta: pd.DataFrame) -> None:
+    """Stop if the posting lines and meta.parquet do not hold exactly the same entries
+    (e.g. meta.parquet was built from another CSV). Without this, an entry without lines
+    would get empty values and a line without an entry would be lost, without any error."""
+    if set(lines["posting_id"]) != set(meta["posting_id"]):
+        raise ValueError("posting lines and meta.parquet hold different entries: rerun notebook 01")
+
+
 ENTRY_COLS = ["document_date", "entered_date", "user", "tax_rate",
               "promptly", "weekend", "nwh"]
 
 
 def entry_table(lines: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
     """One row per entry in meta order. The ENTRY_COLS are constant inside every
-    posting_id (checked in notebook 02), so the first line is taken."""
+    posting_id (table in notebook 02, section 2), so the first line is taken."""
     g = lines.groupby("posting_id", sort=False)
     # D13 guard: .first() is only correct if the field has one value per entry. On a ledger
     # with, e.g., several tax rates in one document this stops instead of keeping line 1.
@@ -151,14 +164,12 @@ def build_onehot(lines: pd.DataFrame, meta: pd.DataFrame):
     fiscal year (D10); category lists come from the whole ledger so both years have the
     same columns (no labels involved).
     """
+    check_same_entries(lines, meta)
     sl = sort_lines(lines)
     ent = entry_table(lines, meta)
     n = len(meta)
     row_of = pd.Series(np.arange(n), index=meta["posting_id"].to_numpy())
-    sl["row"] = row_of.reindex(sl["posting_id"]).to_numpy()
-    if sl["row"].isna().any():
-        raise ValueError("posting_id in CSV but not in meta")
-    sl["row"] = sl["row"].astype(int)
+    sl["row"] = row_of.reindex(sl["posting_id"]).to_numpy().astype(int)   # row of the line's entry in meta
     sl["fy"] = ent["fy"].to_numpy()[sl["row"]]
 
     accounts = sorted(lines["gl_account"].unique().tolist())
@@ -269,8 +280,6 @@ def save_encoding(X, feature_info, params, x_path, json_path, posting_ids):
     """Write the matrix (npz) and, in the JSON, the columns, the fitted parameters and the
     row order (posting_id of every row). The row order is what load_encoding checks."""
     posting_ids = [str(p) for p in posting_ids]
-    if len(posting_ids) != X.shape[0]:
-        raise ValueError("one posting_id per row is needed")
     sparse.save_npz(x_path, X)
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump({"features": feature_info, "params": params, "posting_ids": posting_ids}, f, indent=1)
@@ -279,9 +288,10 @@ def save_encoding(X, feature_info, params, x_path, json_path, posting_ids):
 def load_encoding(x_path, json_path, meta: pd.DataFrame):
     """Read the encoding and check that its rows are the entries of `meta`, in the same order.
 
-    This is the one check that protects the results: if the matrix and meta.parquet came from
-    different runs, labels and scores would be shifted without any error. Rule: rerun
-    notebook 02 whenever src/encode.py changes; the final results run notebooks 01-10 in order.
+    If the matrix and meta.parquet came from different runs, labels and scores would be
+    shifted without any error, so this check replaces any row check in the notebooks.
+    Rule (README, run order): rerun notebook 02 whenever src/encode.py changes; the final
+    results run notebooks 01-10 in order.
     """
     X = sparse.load_npz(x_path).tocsr()
     with open(json_path, encoding="utf-8") as f:

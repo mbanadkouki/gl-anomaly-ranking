@@ -24,7 +24,8 @@ GRIDS = {
     ],
     # k must be larger than the largest group of identical entries, otherwise the
     # k-distance is 0 and LOF is unstable (Campos et al. 2016). Main setting: largest
-    # group = 36 in both years (notebook 02, section 8), so every k here is allowed.
+    # group = 36 in both years (notebook 02, section 8), so every k here is allowed;
+    # run() stops before an LOF fit with a k that is too small for the loaded setting.
     "lof": [
         {"n_neighbors": 50},
         {"n_neighbors": 100},
