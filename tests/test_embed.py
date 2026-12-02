@@ -5,7 +5,6 @@ Run from the project root:  python -m pytest tests -q
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
 
@@ -24,8 +23,8 @@ LINES = pd.DataFrame({
 META = pd.DataFrame({"posting_id": ["e_2", "a_1"]})        # meta order differs from CSV order
 
 
-def test_tc_sentence_uses_d9_order_names_and_semicolons():
-    s = embed.build_sentences(LINES, META, "tc")
+def test_sentence_uses_d9_order_names_and_semicolons():
+    s = embed.build_sentences(LINES, META)
     assert s.iloc[1] == ("Debit Deductible input tax, 19%; Debit Cost of merchandise, 19% input tax; "
                          "Credit Trade payables.")
     assert s.iloc[0] == "Debit Trade payables; Credit Bank (Postbank)."
@@ -33,12 +32,7 @@ def test_tc_sentence_uses_d9_order_names_and_semicolons():
 
 def test_build_sentences_stops_on_different_entries():
     with pytest.raises(ValueError, match="rerun notebook 01"):
-        embed.build_sentences(LINES, pd.DataFrame({"posting_id": ["e_2", "a_1", "x_9"]}), "tc")
-
-
-def test_bak_sentence_is_bakumenko_format_with_codes():
-    s = embed.build_sentences(LINES, META, "bak")
-    assert s.iloc[1] == "Account_DC: 1576_D, Account_DC: 3400_D, Account_DC: 1600_C"
+        embed.build_sentences(LINES, pd.DataFrame({"posting_id": ["e_2", "a_1", "x_9"]}))
 
 
 def test_unique_index_maps_every_entry_back():

@@ -1,4 +1,5 @@
-> **Last updated: 2026-11-23 19:00 (Berlin)** — final template: Bakumenko et al. (2025) structure with three changes (names, Debit/Credit words, "; "); exact Bakumenko format as ablation T-Bak; 29 distinct sentences; M1 / M7 analysis
+> **Last updated: 2026-12-02 17:00 (Berlin)** — archived note. Superseded on 2 Dec 2026: the exact Bakumenko format (T-Bak) is no longer run; the D16 sentence is the only template. Current decisions: Decisions sheet of Thesis_Execution_Plan.xlsx.
+> Earlier header: **Last updated: 2026-11-23 19:00 (Berlin)** — final template: Bakumenko et al. (2025) structure with three changes (names, Debit/Credit words, "; "); exact Bakumenko format as ablation T-Bak; 29 distinct sentences; M1 / M7 analysis
 
 # How journal entries are turned into sentences before SBERT encoding (notes, 21 Nov 2026)
 

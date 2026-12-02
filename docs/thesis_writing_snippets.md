@@ -1,4 +1,4 @@
-> **Last updated: 2026-11-27 16:15 (Berlin)** — W16 added (why not DBSCAN / HDBSCAN); W15 corrected: the LOF k actually used is 40 (edge step of D15, notebook 03 in repo commit 424b74d), not 50; archived notes removed from the project (see Related files)
+> **Last updated: 2026-12-02 17:15 (Berlin)** — W17 added (sentence template of the embedding, D16; T-Bak dropped, other formats → future work)
 
 # Thesis writing snippets — ready sentences, their reasoning, and where they go
 
@@ -353,6 +353,32 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 ---
 
+### W17. The sentence behind the embedding (D16) — `draft` (2 Dec)
+
+**Sentence (Ch. 3, encoding):**
+> "For the second encoding, each journal entry is written as a short sentence and embedded with the pre-trained model all-MiniLM-L6-v2 (Reimers & Gurevych, 2019). The structure of the sentence follows Bakumenko et al. (2025): the lines of an entry are listed one after another, in the same line order as in the one-hot encoding. Three details differ from their format, each for a reason. First, the account name replaces the account code, because a language model can read meaning from a name such as 'Trade payables', whereas a code such as 1600 is an arbitrary token; in this ledger names and accounts are one-to-one, so no information is lost. Second, the side is written as the word Debit or Credit, without a repeated field prefix, because a suffix such as '_D' carries almost no meaning and a prefix repeated in every line makes all sentences more alike. Third, lines are separated by a semicolon, because account names contain commas. For example, a purchase on account becomes 'Debit Deductible input tax, 19%; Debit Cost of merchandise, 19% input tax; Credit Trade payables.' Amounts, user and posting time are not written into the sentence; they remain numeric and one-hot columns next to the embedding, so that the two encodings differ only in how the accounts are represented."
+
+**Sentence (Ch. 6, future work):**
+> "The sentence format was chosen by reasoning and not compared with alternatives, as in Bakumenko et al. (2025), who list other text formats as future work. Comparing formats, for example the original format with account codes, and other language models is left for further research."
+
+**نسخهٔ فارسی (Ch. 3):**
+> «برای encoding دوم، هر سند به یک جملهٔ کوتاه تبدیل و با مدل از پیش آموزش‌دیدهٔ all-MiniLM-L6-v2 جاسازی می‌شود (Reimers & Gurevych, 2019). ساختار جمله از Bakumenko et al. (2025) پیروی می‌کند: خطوط سند پشت سر هم و با همان ترتیب خطوطِ encoding ‏one-hot نوشته می‌شوند. سه جزء با قالب آن‌ها فرق دارد و هر کدام دلیل دارد. اول، نام حساب جای کد حساب را می‌گیرد، چون مدل زبانی از نامی مثل «Trade payables» معنا می‌گیرد ولی کدی مثل 1600 توکنی دلخواه است؛ در این دفتر نام‌ها و حساب‌ها یک‌به‌یک‌اند، پس اطلاعاتی از دست نمی‌رود. دوم، طرف با کلمهٔ Debit یا Credit و بدون پیشوند تکراری نوشته می‌شود، چون پسوندی مثل «_D» تقریباً معنایی ندارد و پیشوندی که در هر خط تکرار شود همهٔ جمله‌ها را شبیه‌تر می‌کند. سوم، خطوط با نقطه‌ویرگول جدا می‌شوند، چون نام حساب‌ها ویرگول دارند. مثلاً یک خرید نسیه این جمله می‌شود: «Debit Deductible input tax, 19%; Debit Cost of merchandise, 19% input tax; Credit Trade payables.» مبلغ، کاربر و زمان ثبت در جمله نوشته نمی‌شوند و به‌صورت ستون‌های عددی و one-hot کنار embedding می‌مانند، تا دو encoding فقط در نحوهٔ نمایش حساب‌ها با هم فرق داشته باشند.»
+
+**نسخهٔ فارسی (Ch. 6):**
+> «شکل جمله با استدلال انتخاب شده و با گزینه‌های دیگر مقایسه نشده است، همان‌طور که در Bakumenko et al. (2025)؛ خود آن‌ها قالب‌های متنی دیگر را کار آینده دانسته‌اند. مقایسهٔ قالب‌ها، مثلاً قالب اصلی با کد حساب، و مدل‌های زبانی دیگر به پژوهش‌های بعدی واگذار می‌شود.»
+
+**Reasoning — how we argued it (2 Dec):**
+1. Notebook 04 had a second template, T-Bak (the exact Bakumenko format with codes), and a distance check between three pairs of patterns (old cell_04_06). Mohsen: the check is not used anywhere, and the proposal never promised the Bakumenko format — Step 2 only says "a pre-trained sentence-transformer model such as all-MiniLM-L6-v2 (Bakumenko et al., 2025)". Both removed (guiding principle of 1 Dec: only what the proposal promised).
+2. The proposal's Table 2 lists "other text formats" as future work of Bakumenko et al., so writing our own format is in line with the reference paper.
+3. The reasons for the three changes are now written in notebook 04, section 2, and in this sentence.
+4. Honest limit: the effect of the format is not measured. If asked, say so; do not write that names are "shown" to be better (defence_notes Q2).
+
+**Where:** Ch. 3, encoding → second encoding (first paragraph); Ch. 6, future work (one sentence). Details: D16; notebook 04, section 2.
+
+**Check before use:** add Reimers & Gurevych (2019) to the Ch. 3 references (already in the reference list of Ch. 1–2); check in Bakumenko et al. (2025) that "other text formats" is stated in their future work (taken from the proposal's Table 2).
+
+---
+
 ## Chapter 3 / 4 — wording rules
 
 ### W4. Unsupervised detectors rank; they do not "predict normal" — `draft` (wording rule)
@@ -398,4 +424,4 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 ## Later snippets
 
-(add here — W17, …)
+(add here — W18, …)

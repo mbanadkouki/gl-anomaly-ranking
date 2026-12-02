@@ -1,4 +1,5 @@
-> **Last updated: 2026-11-23 19:20 (Berlin)** — notebook 04 run (laptop): first embedding similarities; M7 hypothesis not supported at this level, T-Bak compresses all patterns, scale gap for D17
+> **Last updated: 2026-12-02 17:00 (Berlin)** — archived note. Superseded on 2 Dec 2026: T-Bak and the notebook 04 distance check (old cell_04_06) were removed; the D16 sentence is the only template. Current decisions: Decisions sheet of Thesis_Execution_Plan.xlsx.
+> Earlier header: **Last updated: 2026-11-23 19:20 (Berlin)** — notebook 04 run (laptop): first embedding similarities; M7 hypothesis not supported at this level, T-Bak compresses all patterns, scale gap for D17
 
 # Feature engineering plan (draft, 19 Nov 2026; updated 23 Nov 2026: D13 dataset-vs-real-ledger note, section F Limitations)
 
