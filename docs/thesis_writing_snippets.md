@@ -1,4 +1,4 @@
-> **Last updated: 2026-12-02 17:15 (Berlin)** — W17 added (sentence template of the embedding, D16; T-Bak dropped, other formats → future work)
+> **Last updated: 2026-12-03 11:30 (Berlin)** — W18–W21 added (D17 weighting, autoencoder / H1 / H2, notebook-05 results, no feature ablations D20); W14 dropped; W15 and W16 cleaned of ablation wording
 
 # Thesis writing snippets — ready sentences, their reasoning, and where they go
 
@@ -7,7 +7,7 @@
 **Related files:**
 - `claude/defence_notes.md` — questions an examiner may ask, with checked answers (Q1, Q2, …). Snippets here are for *writing*; defence notes are for *answering*. Some topics appear in both.
 - `Thesis_Execution_Plan.xlsx` — Decisions (D#) and Limitations (L#) are the reference; this file only links to them.
-- Archived notes (deleted from the project on 27 Nov 2026; history only, kept in the GitHub repo): `results/feature_engineering_plan.md`, `results/sentence_construction_notes.md`, `docs/archive/notebook02_review_changes.md` (C# / N# / X# items of the notebook-02 review; C cell numbers refer to the notebook before the rewrite).
+- Archived notes (deleted from the project on 27 Nov 2026 and from the repo on 3 Dec 2026; git history only): `results/feature_engineering_plan.md`, `results/sentence_construction_notes.md`, `results/week01_*.md`; still in the repo: `docs/notebook02_review_changes.md` (C# / N# / X# items of the notebook-02 review; C cell numbers refer to the notebook before the rewrite).
 
 **Status labels:** `draft` (sentence proposed, not yet in the thesis) · `check numbers` (a number in the sentence must be re-checked against the current notebook run) · `used` (copied into the thesis; note the section).
 
@@ -107,7 +107,7 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 > "Two numeric features are used in the main setting: the amount of each line slot and the entry lag in days. Both are non-negative and strongly right-skewed (skewness 10.3 for amounts and 11.6 for the lag in FY2023): most amounts are below EUR 310 while monthly rent reaches EUR 22,500, and most entries are recorded within a week while a few are recorded months later. Without a transformation, these few large values would decide the scale and all typical values would be pressed close to zero. Both features are therefore transformed with log1p, which reduces the skewness to about −0.2 (amount) and −0.5 (lag); log1p rather than log is used because 2.8 % of the entries have a lag of zero days. The result is min-max scaled to [0, 1] within each fiscal year (D10), so that the numeric features have the same range as the one-hot columns and neither block dominates the distances only through its units. The same transformation is used for both fields because they share the properties that motivate it — non-negative values, a long right tail and no meaningful negative or upper bound; it was not chosen by comparing results."
 
 **Points to mention as properties / limitations (not yet decided to change):**
-1. *The amount scale is shared by all slots and all accounts* — a tax line of EUR 20 and a rent line of EUR 22,500 are on one scale. An amount relative to its account (e.g. z-score of log amount per account) would show "large for this account"; noted earlier as an idea for ablation / Future Work.
+1. *The amount scale is shared by all slots and all accounts* — a tax line of EUR 20 and a rent line of EUR 22,500 are on one scale. An amount relative to its account (e.g. z-score of log amount per account) would show "large for this account"; Future Work (no feature ablations in this thesis, D20).
 2. *Min-max per year depends on one value per year.* The FY2023 lag maximum is 181 days (one normal entry), the FY2024 maximum is 64 days, so the same delay of 30 days becomes 0.66 in FY2023 and 0.82 in FY2024. This is consistent inside each year (detectors are fitted per year, D6), but one extreme entry sets the scale of the whole year. Alternative if needed: use a fixed cap or a high percentile (e.g. 99th) as the upper bound and let larger values exceed 1.
 3. The robust step is redundant (W6).
 
@@ -237,7 +237,7 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 **Extra evidence (26 Nov, cell_02_18 numbers):** dropping the three dependent fields does not change how many entries can be told apart: the main setting has 24,207 distinct vectors among the 51,064 FY2023 entries both with them (135 columns, v2) and without them (131 columns, v3). Optional sentence: *"Removing the three dependent fields leaves the number of distinct entry vectors unchanged (24,207 in FY2023), which confirms that they carried no additional information."*
 
-**Reasoning (فارسی):** اگر heatmap را «ارزش فیلد» بخوانی، ممتحن می‌پرسد چرا `user` را با V = 0.14 نگه داشتی. جواب: heatmap فقط برای افزونگی است؛ ارزش با ablation سنجیده می‌شود. اینکه چرا فیلد وابسته حذف می‌شود (نه تعیین‌کننده) را هم صریح بنویس.
+**Reasoning (فارسی):** اگر heatmap را «ارزش فیلد» بخوانی، ممتحن می‌پرسد چرا `user` را با V = 0.14 نگه داشتی. جواب: heatmap فقط برای افزونگی است؛ ارزش یک فیلد را نتیجهٔ detectorها نشان می‌دهد، نه heatmap. اینکه چرا فیلد وابسته حذف می‌شود (نه تعیین‌کننده) را هم صریح بنویس.
 
 **Where:** Ch. 3, feature engineering → redundancy check (next to D4, D13). Heatmap figure in Ch. 3 or appendix.
 
@@ -268,34 +268,17 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 ---
 
-### W14. Does the continuous delay hurt when the generator used the delay classes? (D4) — `draft`, `check numbers`
+### W14. Delay in days vs the delay class (D4) — `dropped` (3 Dec)
 
-**Question (Mohsen, 26 Nov):** the generator injected M3 / M4 by the `promptly` classes; could our continuous `lag_days` then help less than `promptly`, or even hurt?
+**What happened:** W14 rested on a one-off FY2023 run of 26 Nov (LOF AP 0.116 with `lag_days` vs 0.046 with `promptly`), done outside any notebook. On 3 Dec the claim was removed from notebook 02 (§7.2) instead of being made reproducible, and no feature ablations are run in this thesis (D20). Do not use these numbers in the thesis.
 
-**Experiment (26 Nov, FY2023 only — allowed for choosing the main setting, D6; outside the notebook):** encoding as in notebook 02; IF 300 trees / 2,048 samples, AP = mean of 5 seeds; LOF k = 50 (or the largest duplicate group + 1 when larger); recall of M3 / M4 within the top 1,000 (seed 0).
-
-| Variant | IF AP | LOF AP | LOF k | LOF R@1000 M3 | LOF R@1000 M4 |
-|---|---|---|---|---|---|
-| A main: `lag_days` | 0.057 | **0.116** | 50 | 0.00 | **0.87** |
-| B `promptly` instead of `lag_days` | 0.068 | 0.046 | 171 (largest duplicate group 170) | 0.00 | 0.23 |
-| C main + `promptly` | 0.066 | 0.101 | 50 | 0.23 | 0.00 |
-
-**Reading:**
-- The fear is not supported: with LOF the continuous delay gives the best AP and finds 87 % of M4 (30+ days) in the top 1,000; the far tail of the delay is rare in either form.
-- Replacing the delay by the 3 classes makes many more entries identical (largest group 36 → 170), so LOF needs k = 171 and gets much worse — less resolution, more ties.
-- M3 (10–29 days, mostly 10–14 days next to the dense 5–9-day mass) is hard for every variant; adding `promptly` lets LOF find 23 % of M3 but loses M4 and lowers AP — it shifts what is found, it does not add.
-- IF differences are small (0.057–0.068) and IF finds few M3 / M4 in any variant.
-- The class information is not lost from the pipeline: J3 (`promptly` ≥ 2) is one of the JET flags, so it enters H1, H2 and the combined score.
-
-**Draft text (English):**
-> "Because the generator injected the delay anomalies by the dataset's delay classes, using the delay in days instead of the class could in principle lose signal. A check on FY2023 shows the opposite for the main detector: with LOF, the delay in days gives a higher average precision than the delay class (0.116 vs 0.046) and places 87 % of the long-delay anomalies (M4) in the top 1,000, while the coarse class makes many entries identical and forces a much larger neighbourhood. Adding the class next to the delay shifts which delay type is found rather than improving the ranking (AP 0.101). The class itself still enters the method through the delayed-entry test J3."
+**What D4 rests on instead (one sentence for Ch. 3):**
+> "The delay enters the models in days. The dataset's delay class (`promptly`) is not used as a feature: it is one of the precomputed rule attributes, which are kept out of the model features (Section X), and it is only a binning of the delay in days (Section Y)."
 
 **نسخهٔ فارسی:**
-> «چون ژنراتور ناهنجاری‌های تأخیری را بر اساس کلاس‌های تأخیر دیتاست تزریق کرده، استفاده از تأخیر بر حسب روز به جای کلاس در اصل می‌توانست سیگنال را از دست بدهد. بررسی روی FY2023 برای detector اصلی خلاف این را نشان می‌دهد: با LOF، تأخیر بر حسب روز average precision بالاتری از کلاس تأخیر می‌دهد (0.116 در برابر 0.046) و ۸۷٪ ناهنجاری‌های تأخیر طولانی (M4) را در ۱۰۰۰ سند اول قرار می‌دهد، در حالی که کلاس درشت بسیاری از سندها را یکسان می‌کند و همسایگی بسیار بزرگ‌تری را تحمیل می‌کند. اضافه‌کردن کلاس در کنار تأخیر فقط عوض می‌کند کدام نوع تأخیر پیدا شود، و رتبه‌بندی را بهتر نمی‌کند (AP 0.101). خود کلاس همچنان از طریق آزمون ثبت با تأخیر (J3) وارد روش می‌شود.»
+> «تأخیر بر حسب روز وارد مدل‌ها می‌شود. کلاس تأخیر دیتاست (`promptly`) ویژگی مدل نیست: یکی از ویژگی‌های قاعده‌ای ازپیش‌محاسبه‌شده است که از ویژگی‌های مدل بیرون نگه داشته می‌شوند (بخش X)، و فقط دسته‌بندیِ تأخیر بر حسب روز است (بخش Y).»
 
-**Where:** Ch. 3 (D4, short) or Ch. 4 (ablation table); defence question "why not the generator's own classes?".
-
-**Check before use:** rerun inside a notebook (03 or the ablation notebook) with the final code and record the rows in `results/runs.csv`; the numbers above are from a one-off run on 26 Nov. B differs from A in two ways (feature and k) — say so, or also run A with k = 171 for a clean comparison. Note: this one-off run used LOF k = 50; the main setting now uses k = 40 (W15).
+**Where:** Ch. 3, time features (D4). Section Y = the redundancy check (W12).
 
 ---
 
@@ -305,21 +288,18 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 | Feature setting | Columns | FY2023: distinct vectors / entries | entries sharing their vector | largest group | FY2024 largest group |
 |---|---|---|---|---|---|
-| main (v3) | 131 | 24,207 / 51,064 | 36,137 (71 %) | 36 | 36 |
-| without time features (proposal variant) | 126 | 3,547 / 51,064 | 50,738 (99 %) | 187 | 174 |
-| main + hour_cyc | 133 | 50,837 / 51,064 | 283 | 12 | 12 |
-| main + wday_cyc | 133 | 34,358 / 51,064 | 25,794 | 18 | 18 |
+| the 131 columns of every experiment | 131 | 24,207 / 51,064 | 36,137 (71 %) | 36 | 36 |
 
 - The largest group in the main setting is recurring payroll (e.g. monthly wage-tax payments with the same amount, user and time flags).
-- The hour on a circle (`hour_cyc`) makes almost every entry unique; `nwh_dist` changes almost nothing (0 for 99 % of the entries). Notebook 02 §8 (cell_02_24) prints the table for every setting of `fe.ABLATIONS`. The duplicates in the main setting exist because time enters only as flags.
+- Notebook 02 §8 (cell_02_24) prints the table. The duplicates exist because time enters only as flags. Notebook 05 shows the same largest group (36) for the embedding encoding.
 
 **k actually used (notebook 03, cells 03_05 – 03_07, repo commit 424b74d):** grid 50 / 100 / 200 on FY2023 → best k = 50 (AP 0.1162); it lies on the grid edge, so the D15 edge rule (`detectors.edge_extension`: k − 10, only if still larger than the largest duplicate group) tested k = 40 → AP 0.1179, which is used on FY2024 (AP 0.144, p_2 rank 212). Guard in code: `detectors.run` stops with an error if `n_neighbors <= max_duplicate_group(X)`. D15 is decided in Thesis_Execution_Plan.xlsx (Decisions sheet; rejection risk by supervisors very low).
 
 **Draft text (English):**
-> "After encoding, many entries are identical: in the main setting, 36,137 of the 51,064 FY2023 entries (71 %) share their vector with at least one other entry, and the largest group of identical entries has 36 members (also 36 in FY2024), mostly recurring payroll postings. For LOF, a point with k or more identical neighbours has a k-distance of zero, which makes its density estimate unstable (Campos et al., 2016). The neighbourhood size must therefore be larger than the largest group of identical vectors (k ≥ 37 here). The grid 50, 100, 200 was evaluated on FY2023; since the best value lay on the edge of the grid, one further step, k = 40, was evaluated as fixed in advance, and it gave the highest average precision (0.118) and is used. The constraint depends on the feature set: without time features the largest group has 187 members, so k ≥ 188 is required."
+> "After encoding, many entries are identical: in the main setting, 36,137 of the 51,064 FY2023 entries (71 %) share their vector with at least one other entry, and the largest group of identical entries has 36 members (also 36 in FY2024), mostly recurring payroll postings. For LOF, a point with k or more identical neighbours has a k-distance of zero, which makes its density estimate unstable (Campos et al., 2016). The neighbourhood size must therefore be larger than the largest group of identical vectors (k ≥ 37 here). The grid 50, 100, 200 was evaluated on FY2023; since the best value lay on the edge of the grid, one further step, k = 40, was evaluated as fixed in advance, and it gave the highest average precision (0.118) and is used."
 
 **نسخهٔ فارسی:**
-> «بعد از encoding، بسیاری از سندها یکسان‌اند: در تنظیم اصلی، ۳۶٬۱۳۷ سند از ۵۱٬۰۶۴ سند FY2023 (۷۱٪) بردارشان با دست‌کم یک سند دیگر یکی است، و بزرگ‌ترین گروه سندهای یکسان ۳۶ عضو دارد (در FY2024 هم ۳۶)، که بیشترشان ثبت‌های تکراری حقوق و دستمزد هستند. در LOF، نقطه‌ای که k همسایهٔ یکسان یا بیشتر داشته باشد k-distance صفر دارد و برآورد چگالی‌اش ناپایدار می‌شود (Campos et al., 2016). بنابراین اندازهٔ همسایگی باید بزرگ‌تر از بزرگ‌ترین گروه بردارهای یکسان باشد (اینجا k ≥ 37). شبکهٔ ۵۰، ۱۰۰ و ۲۰۰ روی FY2023 ارزیابی شد؛ چون بهترین مقدار روی لبهٔ شبکه بود، طبق قاعده‌ای که از قبل تعیین شده بود یک قدم دیگر، k = 40، هم ارزیابی شد که بالاترین average precision را داد (0.118) و همان استفاده می‌شود. این قید به مجموعهٔ ویژگی‌ها بستگی دارد: بدون ویژگی‌های زمانی بزرگ‌ترین گروه ۱۸۷ عضو دارد و k ≥ 188 لازم است.»
+> «بعد از encoding، بسیاری از سندها یکسان‌اند: در تنظیم اصلی، ۳۶٬۱۳۷ سند از ۵۱٬۰۶۴ سند FY2023 (۷۱٪) بردارشان با دست‌کم یک سند دیگر یکی است، و بزرگ‌ترین گروه سندهای یکسان ۳۶ عضو دارد (در FY2024 هم ۳۶)، که بیشترشان ثبت‌های تکراری حقوق و دستمزد هستند. در LOF، نقطه‌ای که k همسایهٔ یکسان یا بیشتر داشته باشد k-distance صفر دارد و برآورد چگالی‌اش ناپایدار می‌شود (Campos et al., 2016). بنابراین اندازهٔ همسایگی باید بزرگ‌تر از بزرگ‌ترین گروه بردارهای یکسان باشد (اینجا k ≥ 37). شبکهٔ ۵۰، ۱۰۰ و ۲۰۰ روی FY2023 ارزیابی شد؛ چون بهترین مقدار روی لبهٔ شبکه بود، طبق قاعده‌ای که از قبل تعیین شده بود یک قدم دیگر، k = 40، هم ارزیابی شد که بالاترین average precision را داد (0.118) و همان استفاده می‌شود.»
 
 **Reasoning (فارسی):**
 - خروجی قدیمی سلول «groups of size > 1: 9280» تعداد **گروه‌ها** بود، نه سندها؛ عددی که برای متن معنی دارد تعداد سندهای دارای همزاد (۷۱٪) است. FY2 هم نشان داده می‌شود (بدون برچسب است، پس مجاز است) چون LOF روی FY2 هم اجرا می‌شود.
@@ -345,7 +325,7 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 3. **HDBSCAN:** has a score (GLOSH, `hdbscan` package), so the reasons must be different: same density family as LOF; same duplicate constraint (core distance 0 when a point has ≥ min_samples identical copies → min_samples ≥ 37, like D15); three main parameters (min_cluster_size, min_samples, cluster_selection_method) to tune on FY2023 labels, against the small-grid rule of D15; weakest detector in Gronewald et al. (2024), about 51–53 %, attributed by the authors to default settings and configuration dependence.
 4. **Comparability:** neither the nine detectors of Gronewald, Scherer & Mehdiyev (2026 preprint) nor the 14 unsupervised methods of ADBench (Han et al., 2022) include DBSCAN or HDBSCAN (ADBench's cluster-based method is CBLOF).
 5. Herreros-Martínez et al. (2025) used DBSCAN only univariately (column by column, eps = 1), not as a detector on the whole entry vector.
-6. Honest fallback if an examiner insists: GLOSH could be run as one extra row in the ablation; it was left out because of scope, not because of a technical barrier.
+6. Honest fallback if an examiner insists: GLOSH could be run as one extra detector; it was left out because of scope, not because of a technical barrier.
 
 **Where:** Ch. 3, detector selection (one paragraph); `defence_notes.md` (question "why not HDBSCAN like Gronewald et al. 2024?").
 
@@ -376,6 +356,74 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 **Where:** Ch. 3, encoding → second encoding (first paragraph); Ch. 6, future work (one sentence). Details: D16; notebook 04, section 2.
 
 **Check before use:** add Reimers & Gurevych (2019) to the Ch. 3 references (already in the reference list of Ch. 1–2); check in Bakumenko et al. (2025) that "other text formats" is stated in their future work (taken from the proposal's Table 2).
+
+---
+
+### W18. Weighting the embedding next to the other columns (D17) — `draft` (3 Dec)
+
+**Sentence (Ch. 3, encoding):**
+> "In the second encoding, the sentence embedding replaces the 116 account and side columns of the one-hot encoding and is placed next to the same 15 other columns. Two problems arise when a 384-dimensional embedding of unit length sits next to 15 columns, and each is solved by one step, fitted per fiscal year without labels. First, Isolation Forest picks one column at random for every split, so 384 embedding columns would leave almost no splits for amounts, user and time. The embedding is therefore projected with a PCA onto all components with non-zero variance: with n distinct sentences in a year the embeddings span at most n − 1 dimensions (25 in FY2023, 24 in FY2024), so the projection is a rotation that loses no information and changes no distance. Second, the distances between embeddings are small: the median distance between entries is 0.75 in the embedding block but 2.83 in the one-hot account block, so LOF and the autoencoder, which work on distances and on the sum of squared errors, would see mainly amounts and time. The block is therefore multiplied by a factor c that makes the two medians equal (c = 3.75 in both years). The factor follows a fixed rule and is not tuned; half and twice the factor are reported as a sensitivity check."
+
+**نسخهٔ فارسی:**
+> «در encoding دوم، embedding جمله جای 116 ستون حساب و طرفِ encoding ‏one-hot را می‌گیرد و کنار همان 15 ستون دیگر قرار می‌گیرد. وقتی یک embedding ‏384 بعدی با طول واحد کنار 15 ستون می‌نشیند دو مشکل پیش می‌آید و هر کدام با یک قدم حل می‌شود که برای هر سال مالی جدا و بدون برچسب fit می‌شود. اول، Isolation Forest برای هر split یک ستون تصادفی برمی‌دارد، پس 384 ستون embedding تقریباً هیچ splitی برای مبلغ، کاربر و زمان باقی نمی‌گذارد. بنابراین embedding با PCA روی همهٔ مؤلفه‌های با واریانس غیرصفر برده می‌شود: با n جملهٔ متمایز در یک سال، embeddingها حداکثر n − 1 بعد را پر می‌کنند (25 در FY2023 و 24 در FY2024)، پس این کار یک چرخش است که نه اطلاعاتی از دست می‌دهد و نه فاصله‌ای را عوض می‌کند. دوم، فاصلهٔ embeddingها کوچک است: میانهٔ فاصلهٔ سندها در بلوک embedding ‏0.75 و در بلوک حساب one-hot ‏2.83 است، پس LOF و autoencoder که با فاصله و جمع مربع خطا کار می‌کنند بیشتر مبلغ و زمان را می‌دیدند. بنابراین بلوک در ضریب c ضرب می‌شود که دو میانه را برابر می‌کند (c = 3.75 در هر دو سال). ضریب از یک قاعدهٔ ثابت می‌آید و tune نمی‌شود؛ نصف و دو برابر آن به‌عنوان بررسی حساسیت گزارش می‌شود.»
+
+**Reasoning — how we argued it (2 Dec):**
+1. Mohsen first read it as "the 384 dimensions get more weight in LOF / AE" — corrected: in LOF and AE the embedding gets **less** weight (small values), in Isolation Forest **more** (many columns). Two problems, two steps.
+2. The PCA does nothing for LOF and AE (rotation), the factor does nothing for Isolation Forest (scaling a column does not change its splits). So the steps do not interfere.
+3. Wording: c does not change the distance formula; it changes the values of the embedding columns, so their share of the sum changes.
+4. The 0.2–0.5 vs 1.4–2.0 numbers of the removed notebook-04 cell were three pairs only; use the medians over all pairs (notebook 05, cell_05_03).
+
+**Where:** Ch. 3, encoding → second encoding (after W17). Details: D17; notebook 05 §2. Limitation L18 (IF block sizes).
+
+---
+
+### W19. Autoencoder, H1 and H2 as implemented (D15, D3, D19) — `draft` (3 Dec)
+
+**Sentence (Ch. 3, detectors and baselines):**
+> "The autoencoder is a symmetric fully connected network, input – 64 – b – 64 – input, with ReLU activations and a linear output layer, implemented in PyTorch. It is trained with Adam (learning rate 10⁻³, batches of 256 entries) for at most 50 epochs; 10 % of the entries of the year are held out without labels, and training stops when their reconstruction error has not fallen for five epochs, keeping the weights of the best epoch. The anomaly score of an entry is its mean squared reconstruction error. Only the bottleneck b is tuned (8, 16, 32), as for the other detectors on FY2023 by mean average precision over five seeds, with one further step (b = 4) if the best value lies at the lower edge; no step is taken upwards, because b = 64 would no longer compress. H1 follows Gronewald et al. (2024): an entry is kept only if it is flagged by at least one JET and lies among the 2,000 highest scores of the detector, the largest review budget, fixed in advance (D3); the kept entries are ranked by the detector score. H2 adds the four JET flags as 0/1 columns to the encoding and ranks the whole ledger; it uses the hyperparameters chosen for the detector alone, so that the comparison shows only the effect of the rule columns (D19)."
+
+**نسخهٔ فارسی:**
+> «autoencoder یک شبکهٔ کاملاً متصل و متقارن است، ورودی – 64 – b – 64 – ورودی، با فعال‌ساز ReLU و لایهٔ خروجی خطی، پیاده‌سازی‌شده در PyTorch. با Adam (نرخ یادگیری 10⁻³، batchهای 256 سندی) حداکثر 50 epoch آموزش می‌بیند؛ 10٪ سندهای سال بدون برچسب کنار گذاشته می‌شوند و وقتی خطای بازسازی آن‌ها 5 epoch کم نشود آموزش متوقف می‌شود و وزن‌های بهترین epoch نگه داشته می‌شوند. امتیاز ناهنجاری هر سند میانگین مربع خطای بازسازی آن است. فقط گلوگاه b تنظیم می‌شود (8، 16، 32)، مثل بقیهٔ detectorها روی FY2023 با میانگین AP در 5 seed، و اگر بهترین مقدار روی لبهٔ پایین باشد یک گام دیگر (b = 4)؛ گام رو به بالا برداشته نمی‌شود، چون b = 64 دیگر فشرده نمی‌کند. ‏H1 از Gronewald et al. (2024) پیروی می‌کند: سندی نگه داشته می‌شود که دست‌کم یک JET آن را پرچم زده و جزو 2,000 امتیاز بالای detector باشد، یعنی بزرگ‌ترین بودجهٔ بررسی که از قبل ثابت شده (D3)؛ سندهای نگه‌داشته به ترتیب امتیاز detector رتبه می‌گیرند. ‏H2 چهار پرچم JET را به‌صورت ستون 0/1 به encoding اضافه می‌کند و کل دفتر را رتبه می‌دهد؛ همان هایپرپارامترهای detector تنها را استفاده می‌کند تا مقایسه فقط اثر ستون‌های قاعده را نشان دهد (D19).»
+
+**Reasoning (2 Dec):** PyTorch as named in the proposal ("PyTorch for the autoencoder"), not scikit-learn, to avoid a deviation. Batch size and patience are not in D15; they were fixed before any AE result. H2 without its own grid: simpler, one less choice to explain; rejection risk low.
+
+**Where:** Ch. 3, detectors (AE paragraph) and baselines (H1, H2). Ch. 3.8 implementation: "Isolation Forest and LOF from scikit-learn (PyOD wraps the same implementations), the autoencoder in PyTorch."
+
+---
+
+### W20. First results of the complete baselines (notebook 05) — `draft`, `check numbers` (3 Dec)
+
+**Sentences (Ch. 4, baselines; FY2024, mean of 5 seeds):**
+> "At the smallest budgets the best lists use the rules: H1 with Isolation Forest on the embedding encoding reaches a precision of 88 % in its first 25 entries, H2 with Isolation Forest on one-hot 86 %, and JET-only 54 %. From k = 100 on, LOF alone on the embedding encoding is best (average precision 0.159; at k = 1,000 precision 20.6 %, recall 48.2 %, 794 false positives). H1 lifts the top of Isolation Forest but lowers the average precision of LOF (0.144 to 0.103) and of the autoencoder (0.099 to 0.073). H2 gives the largest gain for Isolation Forest (0.061 to 0.157), but it uses the JET flags, into whose populations six of the eight anomaly types were injected, so part of this gain comes from the design of the data."
+
+> "Compared with one-hot, the embedding encoding raises the average precision of Isolation Forest (+0.025) and LOF (+0.014) and lowers that of the autoencoder (−0.023). For LOF the advantage holds at half and twice the scale factor (0.153 and 0.164 against 0.144). For the autoencoder it does not: one-hot is ahead at c/2 and c, the embedding at 2c, and at k = 100 one-hot is far ahead while at k = 1,000 the embedding is. The answer to RQ2 for the autoencoder therefore depends on how the two blocks are weighted (L20)."
+
+**نسخهٔ فارسی:**
+> «در کوچک‌ترین بودجه‌ها بهترین فهرست‌ها از قاعده‌ها استفاده می‌کنند: H1 با Isolation Forest روی encoding ‏embedding در 25 سند اولش به دقت 88٪ می‌رسد، H2 با Isolation Forest روی one-hot به 86٪ و JET-only به 54٪. از k = 100 به بعد، LOF به‌تنهایی روی encoding ‏embedding بهترین است (AP ‏0.159؛ در k = 1,000 دقت 20.6٪، recall ‏48.2٪ و 794 هشدار نادرست). ‏H1 بالای فهرست Isolation Forest را بهتر می‌کند ولی AP را برای LOF ‏(0.144 به 0.103) و autoencoder ‏(0.099 به 0.073) پایین می‌آورد. ‏H2 بیشترین بهبود را برای Isolation Forest دارد (0.061 به 0.157)، ولی از پرچم‌های JET استفاده می‌کند که شش نوع از هشت نوع ناهنجاری داخل جمعیت‌هایشان تزریق شده‌اند؛ پس بخشی از این بهبود از طراحی داده است.»
+
+> «در مقایسه با one-hot، ‏encoding ‏embedding مقدار AP را برای Isolation Forest ‏(+0.025) و LOF ‏(+0.014) بالا می‌برد و برای autoencoder ‏(−0.023) پایین می‌آورد. برای LOF این برتری با نصف و دو برابر ضریب هم می‌ماند (0.153 و 0.164 در برابر 0.144). برای autoencoder نه: با c/2 و c ‏one-hot جلوتر است و با 2c ‏embedding؛ و در k = 100 ‏one-hot خیلی جلوتر است ولی در k = 1,000 ‏embedding. پس پاسخ RQ2 برای autoencoder به نحوهٔ وزن‌دهی دو بلوک بستگی دارد (L20).»
+
+**Where:** Ch. 4 (baselines, RQ2 preview); Ch. 5 (L20, L16).
+
+**Check before use:** these are means over 5 seeds without intervals; notebook 08 adds bootstrap intervals and the final numbers. Do not call a difference of 0.014 "better" before the interval is known.
+
+---
+
+### W21. No feature ablations; left to future work (D20) — `draft` (3 Dec)
+
+**Sentence (Ch. 3, one sentence after the feature list):**
+> "Candidate features that were checked and switched off (the delay class, the tax rate, the number of lines, the distance from working hours and the hour and weekday on a circle) are not tested inside the detectors; all experiments use the same 131 columns."
+
+**Sentence (Ch. 6, future work):**
+> "The feature set was fixed by label-free checks and descriptive views on FY2023, not by comparing detector results. Feature ablations — for example the time of day on a circle, the distance from working hours or an amount relative to its account — as well as other sentence formats and language models are left for further research."
+
+**نسخهٔ فارسی:**
+> «ویژگی‌های کاندیدی که بررسی و خاموش شدند (کلاس تأخیر، نرخ مالیات، تعداد خطوط، فاصله از ساعت کاری، و ساعت و روز هفته روی دایره) داخل detectorها آزمایش نمی‌شوند؛ همهٔ آزمایش‌ها همان 131 ستون را استفاده می‌کنند.»
+> «مجموعهٔ ویژگی‌ها با بررسی‌های بدون برچسب و نماهای توصیفی روی FY2023 تعیین شد، نه با مقایسهٔ نتیجهٔ detectorها. آزمایش حذف/افزودن ویژگی‌ها — مثلاً ساعت روی دایره، فاصله از ساعت کاری یا مبلغ نسبت به حسابش — و همچنین قالب‌های دیگر جمله و مدل‌های زبانی دیگر به پژوهش‌های بعدی واگذار می‌شود.»
+
+**Reasoning (3 Dec):** the proposal promises no feature ablation (its robustness checks are years, anomaly types, budgets and lower anomaly rates); guiding principle of 1 Dec — only what the proposal promised. Notebook 10 and `fe.ABLATIONS` were removed.
+
+**Where:** Ch. 3 (one sentence); Ch. 6 future work.
 
 ---
 
@@ -424,4 +472,4 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 ## Later snippets
 
-(add here — W18, …)
+(add here — W22, …)

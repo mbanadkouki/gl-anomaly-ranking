@@ -31,7 +31,9 @@ from .load import WORK_START, WORK_END   # working window of the dataset flag nw
 MAX_LINES = 4   # longest entry in the ledger (1 entry has 4 lines)
 PAD = "PAD"
 
-# Main setting (D4, D11, D13; 25 Nov 2026). Switch groups on/off per run with select_columns().
+# The feature setting of every experiment (D4, D11, D13; 25 Nov 2026). The groups set to False are built
+# only for the checks of notebook 02 (sections 5-8) and are used by no model; feature ablations are
+# left to future work (D20). select_columns() keeps the groups set to True.
 FEATURE_GROUPS_MAIN = {
     "lines": True,           # per-slot account / side / amount, user
     "calendar_flags": True,  # weekend, nwh
@@ -43,8 +45,6 @@ FEATURE_GROUPS_MAIN = {
     "hour_cyc": False,       # dropped (D11)
     "wday_cyc": False,       # dropped (D11)
 }
-# Proposal variant for the ablation without time features (D4): lines only.
-FEATURE_GROUPS_NO_TIME = {g: (g == "lines") for g in FEATURE_GROUPS_MAIN}
 ALL_GROUPS = list(FEATURE_GROUPS_MAIN)
 
 
@@ -264,18 +264,6 @@ def select_columns(X, feature_info, groups: dict):
     return X[:, keep], [feature_info[i]["name"] for i in keep]
 
 
-# Feature settings used in the experiments (main setting + ablations, Ch. 4). Defined once here;
-# the key (e.g. "main", "no_time") is the name written into the result tables of notebooks 03-10.
-ABLATIONS = {
-    "main": FEATURE_GROUPS_MAIN,
-    "main+nwh_dist": {**FEATURE_GROUPS_MAIN, "nwh_dist": True},
-    "main+hour_cyc": {**FEATURE_GROUPS_MAIN, "hour_cyc": True},
-    "main+wday_cyc": {**FEATURE_GROUPS_MAIN, "wday_cyc": True},
-    "main+promptly": {**FEATURE_GROUPS_MAIN, "promptly": True},
-    "no_time": FEATURE_GROUPS_NO_TIME,
-}
-
-
 def save_encoding(X, feature_info, params, x_path, json_path, posting_ids):
     """Write the matrix (npz) and, in the JSON, the columns, the fitted parameters and the
     row order (posting_id of every row). The row order is what load_encoding checks."""
@@ -291,7 +279,7 @@ def load_encoding(x_path, json_path, meta: pd.DataFrame):
     If the matrix and meta.parquet came from different runs, labels and scores would be
     shifted without any error, so this check replaces any row check in the notebooks.
     Rule (README, run order): rerun notebook 02 whenever src/encode.py changes; the final
-    results run notebooks 01-10 in order.
+    results run notebooks 01-09 in order.
     """
     X = sparse.load_npz(x_path).tocsr()
     with open(json_path, encoding="utf-8") as f:
