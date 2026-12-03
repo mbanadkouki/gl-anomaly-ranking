@@ -1,4 +1,4 @@
-"""Tests for src/encode.py and the helpers of notebook 02: entry amount, the guards that stop on
+﻿"""Tests for src/encode.py and the helpers of notebook 02: entry amount, the guards that stop on
 mismatched inputs, save / load with the row-order check, the Wilson interval, and the structure
 of the one-hot matrix (moved here from notebook 02, section 8, on 2 Dec 2026: these checks test
 the code, not the data, so they run on a small hand-made ledger).
@@ -83,7 +83,7 @@ def _ledger():
     lines["fy"] = lines["entered_date"].dt.year
     lines["tax_rate"] = 0.19
     lines["promptly"] = 1
-    lines["weekend"] = np.select([lines["entered_date"].dt.dayofweek == 5, lines["entered_date"].dt.dayofweek == 6], [1, 2], 0)
+    lines["weekend"] = np.select([lines["entered_date"].dt.day_of_week == 5, lines["entered_date"].dt.day_of_week == 6], [1, 2], 0)
     lines["nwh"] = ((lines["entered_date"].dt.hour < 8) | (lines["entered_date"].dt.hour >= 18)).astype(int)
     order = ["e3", "e1", "e5", "e4", "e2"]                       # meta order != CSV order
     meta = pd.DataFrame({"posting_id": order,

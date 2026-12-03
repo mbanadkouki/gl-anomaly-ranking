@@ -5,8 +5,10 @@ Run from the project root:  python -m pytest tests -q
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
+from scipy.spatial.distance import pdist
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src import embed  # noqa: E402
@@ -50,3 +52,42 @@ def test_non_account_columns_drop_only_slot_account_and_side():
             {"name": "nwh_dist", "group": "nwh_dist", "slot": None}]
     groups = {"lines": True, "nwh_dist": False}
     assert embed.non_account_columns(info, groups) == [2, 3]
+
+
+# ---------------------------------------------------------------- D17 (notebook 05)
+def _toy_embedding(n_entries=600, n_sentences=5, dim=384, seed=0):
+    """n_sentences distinct unit vectors, repeated over n_entries entries (like the 29 sentences)."""
+    rng = np.random.default_rng(seed)
+    unique = rng.normal(size=(n_sentences, dim)) + 3.0            # similar vectors, like real sentences
+    unique /= np.linalg.norm(unique, axis=1, keepdims=True)
+    index = rng.integers(0, n_sentences, size=n_entries)
+    return unique[index].astype(np.float32), index
+
+
+def test_pca_keeps_at_most_distinct_minus_one_components_and_all_distances():
+    E, _ = _toy_embedding()
+    Z = embed.pca_rotate(E)
+    assert Z.shape[1] == 4                                       # 5 distinct sentences -> 4 dimensions
+    assert np.allclose(pdist(Z), pdist(E), atol=1e-4)            # rotation: no distance changes
+
+
+def test_scale_factor_matches_the_onehot_median():
+    E, index = _toy_embedding()
+    onehot = np.eye(5, dtype=np.float32)[index] * 3.0            # stand-in for the account block
+    rest = np.zeros((len(E), 2), dtype=np.float32)
+    X, info = embed.embedding_encoding(E, onehot, rest)
+    assert X.shape == (len(E), info["n_components"] + 2)
+    scaled = X[:, :info["n_components"]]
+    assert np.isclose(embed.median_distance(scaled), embed.median_distance(onehot), rtol=1e-4)
+    X2, info2 = embed.embedding_encoding(E, onehot, rest, factor=2.0)   # sensitivity: twice as far
+    assert np.isclose(info2["c"], info["c"])
+    assert np.allclose(X2[:, :info["n_components"]], 2 * scaled, atol=1e-5)
+
+
+def test_account_columns_are_the_complement_of_the_non_account_columns():
+    info = [{"name": "s1_acct_1600", "group": "lines", "slot": 1},
+            {"name": "s1_cd_D", "group": "lines", "slot": 1},
+            {"name": "s1_amount", "group": "lines", "slot": 1},
+            {"name": "nwh_dist", "group": "nwh_dist", "slot": None}]
+    groups = {"lines": True, "nwh_dist": False}
+    assert embed.account_columns(info, groups) == [0, 1]

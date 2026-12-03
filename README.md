@@ -58,16 +58,20 @@ gl-anomaly-ranking/
 - `src/jets.py`: J1–J4 implemented from raw fields (validation against the dataset rule attributes, used in notebook 01)
 - `src/encode.py`: one-hot + padding encoding with switchable feature groups (`select_columns`, settings in `ABLATIONS`); `save_encoding` / `load_encoding` with a row-order check against `meta.parquet`
 - `src/metrics.py`: budget-based metrics (P@k, R@k, FP@k, AP; random tie-break over 5 seeds); `tag` adds method / setting columns for the result tables
-- `src/detectors.py`: Isolation Forest and LOF (score: higher = more suspicious), tuning grids (D15), per-seed runner
-- `src/embed.py`: sentence construction (D16: account names, Debit / Credit, "; ") and MiniLM embeddings, stored as unique sentences + per-entry index
-- `tests/test_embed.py`: tests for the sentence construction and the index
+- `src/detectors.py`: Isolation Forest and LOF (scikit-learn) and the autoencoder (PyTorch); score: higher = more suspicious; tuning grids and edge rule (D15), per-seed runner
+- `src/embed.py`: sentence construction (D16: account names, Debit / Credit, "; ") and MiniLM embeddings, stored as unique sentences + per-entry index; the embedding encoding of notebook 05 (D17: PCA onto the non-zero components + scale factor, per fiscal year)
+- `src/methods.py`: the hybrid baselines H1 (JET flag AND detector top 2,000, D3) and H2 (JET flags as extra columns)
+- `tests/test_embed.py`: tests for the sentence construction, the index and D17 (PCA keeps distances, scale factor matches the medians)
+- `tests/test_methods.py`: tests for H1, H2, the autoencoder edge rule and the autoencoder (skipped without PyTorch)
 - `tests/test_metrics.py`: hand-checkable tests for the metrics (toy ranking computed on paper)
 - `notebooks/01_jets_meta.ipynb`: JET flags from the dataset rule attributes, validation against `src/jets.py`, `data/derived/meta.parquet` + `jet_validation.csv`
 - `notebooks/02_encoding_onehot.ipynb`: one-hot + padding encoding → `data/derived/X_onehot.npz` + `onehot_features.json`
 - `notebooks/03_baselines.ipynb`: random, JET-only, Isolation Forest, LOF; tuned on FY2023, reported on FY2024 → `results/03_baselines.csv`
 - `notebooks/04_encoding_embeddings.ipynb`: 29 distinct sentences → all-MiniLM-L6-v2 embeddings → `data/derived/emb.npy`, `emb_index.npy`, `emb.json` (needs sentence-transformers)
 
-**Planned:** `src/methods.py`, `src/stats.py`, `run.py`, `configs/`
+- `notebooks/05_baselines_complete.ipynb`: embedding encoding (D17), autoencoder, H1, H2 on both encodings; tuned on FY2023, reported on FY2024; D17 scale sensitivity → `results/05_baselines_complete.csv` (needs PyTorch)
+
+**Planned:** `src/stats.py`, `run.py`, `configs/`
 
 ## Rules
 
@@ -75,7 +79,7 @@ gl-anomaly-ranking/
 - The JET populations used in the experiments come from the dataset rule attributes (`top_n`, `high_cash`, `promptly`, `weekend`, `nwh`), for comparability with Gronewald et al. (2026). The raw-field implementation in `src/jets.py` is used for validation only.
 - `top_n`, `high_cash`, `label` and `marking` are **never model features**: `top_n` and `high_cash` define only the JET flags, and `label` and `marking` are used only for evaluation.
 - Time features are derived from the raw timestamps: `weekend` and `nwh` (group `calendar_flags`) and a continuous `lag_days`; `promptly` is built but switched off (D4). Each feature group can be switched on or off per run by name (`fe.ABLATIONS`).
-- Design decisions (D1–D13) with options and rationale: `results/feature_engineering_plan.md`.
+- Design decisions (D1–D18) with options and rationale: Decisions sheet of `Thesis_Execution_Plan.xlsx` (thesis project).
 - The raw CSV is never modified. Storage formats: Parquet for tables, `.npy` for dense arrays, `.npz` for sparse matrices and CSV for results (one file per notebook, overwritten on each run). No pickle.
 - Run order: notebooks 01 → 10. Rerun notebook 01 whenever the raw CSV changes, and notebook 02 whenever `src/encode.py` changes. The reported results come from one final run of the final code.
 - Checks: the notebooks show results (printed numbers and tables) and do not stop on them; notebook 01 ends with one table of key figures against the dataset paper, read it after every run. Where a mismatch would give wrong numbers without any error, a function in `src/` stops with a `ValueError` that says what to rerun: lines vs `meta.parquet` (`build_onehot`, `build_sentences`), a field that is not constant inside an entry (`entry_table`), matrix rows vs `meta.parquet` (`load_encoding`), LOF k too small for the loaded setting (`detectors.run`). Checks of the code itself (e.g. the structure of the one-hot matrix) are tests in `tests/`.
@@ -99,8 +103,9 @@ Notebooks are named by process step, not by week: `NN_step_name.ipynb` (`01_jets
 |---|---|
 | Week 01: data profiling, JET validation | ✅ done |
 | One-hot + padding encoding | ✅ done |
-| Metrics, baselines, sentence embeddings | 🔄 next |
-| Detectors and methods | ⏳ planned |
+| Metrics, baselines, sentence embeddings | ✅ done |
+| Autoencoder, H1, H2, both encodings (notebook 05) | 🔄 code done, first run on the laptop |
+| Proposed methods (notebooks 06, 07) | ⏳ planned |
 | Evaluation and statistics | ⏳ planned |
 | Thesis write-up | ⏳ planned |
 

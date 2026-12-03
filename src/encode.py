@@ -1,4 +1,4 @@
-"""One-hot + padding encoding of journal entries (notebook 02_encoding_onehot).
+﻿"""One-hot + padding encoding of journal entries (notebook 02_encoding_onehot).
 
 Design decisions are documented in the Decisions sheet of Thesis_Execution_Plan.xlsx
 (review of 25 Nov 2026):
@@ -143,7 +143,7 @@ def entry_table(lines: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
     e["lag_days_raw"] = (ent.dt.normalize() - doc).dt.days.astype(float)
     t = ent.dt.hour + ent.dt.minute / 60 + ent.dt.second / 3600
     e["hour_t"] = t
-    e["wday"] = ent.dt.dayofweek                              # Monday = 0
+    e["wday"] = ent.dt.day_of_week                              # Monday = 0
     e["nwh_dist_raw"] = np.maximum(0, WORK_START - t) + np.maximum(0, t - WORK_END)
     return e
 

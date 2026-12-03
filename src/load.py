@@ -1,4 +1,4 @@
-"""Load the DIB synthetic general ledger and build the journal-entry table.
+﻿"""Load the DIB synthetic general ledger and build the journal-entry table.
 
 Unit of analysis = journal entry (posting_id). Labels, markings and all rule
 columns are constant within an entry (checked in notebook 01).
@@ -48,7 +48,7 @@ def build_entries(lines: pd.DataFrame) -> pd.DataFrame:
     })
     e["lag_days"] = (e["entered_date"].dt.normalize() - e["document_date"]).dt.days
     e["hour"] = e["entered_date"].dt.hour
-    e["weekday"] = e["entered_date"].dt.dayofweek          # 0=Mon ... 6=Sun
+    e["weekday"] = e["entered_date"].dt.day_of_week          # 0=Mon ... 6=Sun
     cash_out = lines[(lines.gl_account == CASH_ACCOUNT) & (lines.cd_flag == "C")]
     e["cash_out_amount"] = cash_out.groupby("posting_id")["amount"].max().reindex(e.index).fillna(0.0)
     return e

@@ -11,6 +11,16 @@ Decision D16 (Decisions sheet of Thesis_Execution_Plan.xlsx):
 
 The whole ledger has only 29 distinct sentences, so only the unique sentences are embedded
 and stored, plus an index that maps every entry (meta.parquet order) to its sentence.
+
+Decision D17 (notebook 05): before the embedding is put next to the other columns, it is
+  1. rotated by a PCA onto all components with non-zero variance (at most 28, because there
+     are only 29 distinct sentences): no information is lost and distances do not change, but
+     Isolation Forest sees at most 28 instead of 384 embedding columns;
+  2. multiplied by a factor c, so that its median distance between entries equals that of the
+     one-hot account + side block: LOF and the autoencoder then weigh the account information
+     as much in both encodings.
+Both steps are fitted per fiscal year, on the same entries as the detector (like the scalers, D10),
+and use no labels.
 """
 from __future__ import annotations
 
@@ -19,6 +29,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.spatial.distance import pdist
+from sklearn.decomposition import PCA
 
 from .encode import check_same_entries, sort_lines
 
@@ -86,3 +98,54 @@ def non_account_columns(feature_info: list[dict], groups: dict) -> list[int]:
         if not is_slot_cat:
             keep.append(i)
     return keep
+
+
+def account_columns(feature_info: list[dict], groups: dict) -> list[int]:
+    """The per-slot account and side one-hot columns: the block the embedding replaces (D16)."""
+    keep = set(non_account_columns(feature_info, groups))
+    return [i for i, f in enumerate(feature_info) if groups.get(f["group"], False) and i not in keep]
+
+
+# ---------------------------------------------------------------- D17: PCA + scale factor
+SAMPLE_SIZE = 3000   # entries used for the median distance (all pairs: ~4.5 million distances)
+
+
+def pca_rotate(E_year: np.ndarray) -> np.ndarray:
+    """D17 step 1: PCA of the embedding block of one fiscal year, keeping every component with
+    non-zero variance. With 29 distinct sentences this is a rotation: distances do not change."""
+    E_year = np.asarray(E_year, dtype=np.float64)    # float64: float32 rounding noise would look like extra components
+    pca = PCA().fit(E_year)                                              # fitted on all entries of the year
+    keep = pca.explained_variance_ > 1e-8 * pca.explained_variance_[0]   # drop only numerical zeros
+    # transform each distinct sentence once and copy it to its entries: entries with the same
+    # sentence then get exactly the same values (a matrix product over all rows can differ in the
+    # last digits between identical rows, which would hide identical vectors from the LOF check)
+    unique, inverse = np.unique(E_year, axis=0, return_inverse=True)
+    return pca.transform(unique)[:, keep].astype(np.float32)[inverse.ravel()]
+
+
+def median_distance(B, seed: int = 0) -> float:
+    """Median Euclidean distance between the entries of a block, on a fixed random sample.
+    The same seed picks the same entries for every block of the same year."""
+    idx = np.random.default_rng(seed).choice(B.shape[0], size=min(SAMPLE_SIZE, B.shape[0]), replace=False)
+    sample = B[idx].toarray() if hasattr(B, "toarray") else np.asarray(B)[idx]
+    return float(np.median(pdist(sample)))
+
+
+def embedding_encoding(E_year, X_account_year, X_rest_year, factor: float = 1.0):
+    """D17: embedding block of one fiscal year (PCA + scale) next to the non-account columns.
+
+    E_year: embedding per entry (n x 384); X_account_year: one-hot account + side block (n x 116),
+    used only to measure its median distance; X_rest_year: the other columns (n x 15).
+    factor: 1 in the main setting; 0.5 and 2 only for the sensitivity table.
+    Returns (X, info) with the number of components, both medians and c."""
+    Z = pca_rotate(E_year)
+    d_onehot = median_distance(X_account_year)
+    d_emb = median_distance(Z)
+    if d_emb == 0:
+        raise ValueError("median distance of the embedding block is 0: more than half of the sampled pairs share one sentence")
+    c = d_onehot / d_emb
+    rest = X_rest_year.toarray() if hasattr(X_rest_year, "toarray") else np.asarray(X_rest_year)
+    X = np.hstack([factor * c * Z, rest]).astype(np.float32)
+    info = {"n_components": Z.shape[1], "median_onehot_block": d_onehot, "median_embedding_block": d_emb,
+            "c": c, "factor": factor}
+    return X, info
