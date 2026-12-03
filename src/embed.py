@@ -110,17 +110,51 @@ def account_columns(feature_info: list[dict], groups: dict) -> list[int]:
 SAMPLE_SIZE = 3000   # entries used for the median distance (all pairs: ~4.5 million distances)
 
 
-def pca_rotate(E_year: np.ndarray) -> np.ndarray:
-    """D17 step 1: PCA of the embedding block of one fiscal year, keeping every component with
-    non-zero variance. With 29 distinct sentences this is a rotation: distances do not change."""
+def _fit_pca(E_year: np.ndarray):
+    """The PCA of D17 step 1 and the mask of the components it keeps (shared by pca_rotate and pca_check)."""
     E_year = np.asarray(E_year, dtype=np.float64)    # float64: float32 rounding noise would look like extra components
     pca = PCA().fit(E_year)                                              # fitted on all entries of the year
     keep = pca.explained_variance_ > 1e-8 * pca.explained_variance_[0]   # drop only numerical zeros
+    return pca, keep, E_year
+
+
+def pca_rotate(E_year: np.ndarray) -> np.ndarray:
+    """D17 step 1: PCA of the embedding block of one fiscal year, keeping every component with
+    non-zero variance. With 29 distinct sentences this is a rotation: distances do not change."""
+    pca, keep, E_year = _fit_pca(E_year)
     # transform each distinct sentence once and copy it to its entries: entries with the same
     # sentence then get exactly the same values (a matrix product over all rows can differ in the
     # last digits between identical rows, which would hide identical vectors from the LOF check)
     unique, inverse = np.unique(E_year, axis=0, return_inverse=True)
     return pca.transform(unique)[:, keep].astype(np.float32)[inverse.ravel()]
+
+
+def pca_check(E_year: np.ndarray) -> dict:
+    """Measures that D17 step 1 loses nothing, on the distinct sentences of one fiscal year
+    (the PCA is linear, so the distinct rows decide every value). No labels are used.
+
+    - rank (centred): dimensions the sentences really span; the PCA should keep exactly this many
+    - variance kept: share of the total variance in the kept components (1.0 = nothing dropped)
+    - largest dropped variance: share of the largest dropped component (numerical zero expected)
+    - max reconstruction error: largest |x - inverse PCA(PCA(x))| over all 384 values of all sentences
+    - max distance change: largest change of a pairwise distance between the input and the output
+      of pca_rotate (the float32 matrix the detectors get), over all pairs of distinct sentences
+    """
+    pca, keep, E64 = _fit_pca(E_year)
+    unique, first = np.unique(E64, axis=0, return_index=True)
+    Z = pca_rotate(E_year)[first].astype(np.float64)                     # what the detectors see
+    recon = Z @ pca.components_[keep] + pca.mean_
+    ratio = pca.explained_variance_ratio_
+    return {
+        "distinct sentences": len(unique),
+        "rank (centred)": int(np.linalg.matrix_rank(unique - unique.mean(axis=0), tol=1e-6)),
+        "components kept": int(keep.sum()),
+        "variance kept": float(ratio[keep].sum()),
+        "largest dropped variance": float(ratio[~keep].max()) if (~keep).any() else 0.0,
+        "max reconstruction error": float(np.abs(recon - unique).max()),
+        "max distance change": float(np.abs(pdist(unique) - pdist(Z)).max()),
+        "max distance (for scale)": float(pdist(unique).max()),
+    }
 
 
 def median_distance(B, seed: int = 0) -> float:

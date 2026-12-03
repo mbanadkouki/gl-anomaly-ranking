@@ -91,3 +91,14 @@ def test_account_columns_are_the_complement_of_the_non_account_columns():
             {"name": "nwh_dist", "group": "nwh_dist", "slot": None}]
     groups = {"lines": True, "nwh_dist": False}
     assert embed.account_columns(info, groups) == [0, 1]
+
+
+def test_pca_check_reports_no_loss():
+    E, _ = _toy_embedding()
+    r = embed.pca_check(E)
+    assert r["distinct sentences"] == 5
+    assert r["rank (centred)"] == r["components kept"] == 4      # n distinct -> n - 1 dimensions, all kept
+    assert np.isclose(r["variance kept"], 1.0)
+    assert r["largest dropped variance"] < 1e-10
+    assert r["max reconstruction error"] < 1e-5                  # float32 output of pca_rotate
+    assert r["max distance change"] < 1e-5
