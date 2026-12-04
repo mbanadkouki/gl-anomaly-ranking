@@ -6,7 +6,9 @@ without labels (D6); hyperparameters are chosen on FY1 = 2023 by mean AP (D15).
 """
 from __future__ import annotations
 
+import json
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -180,3 +182,37 @@ def run(detector: str, X, labels, params: dict, seeds=metrics.SEEDS,
 def params_label(params: dict) -> str:
     """Short text for the result tables, e.g. 'n_estimators=300;max_samples=256'."""
     return ";".join(f"{k}={v}" for k, v in params.items())
+
+
+def save_scores(path, scores: dict, posting_ids: dict, settings: dict) -> None:
+    """Store detector scores for later notebooks (notebook 05 -> 06, 07).
+
+    scores: {(fy, encoding, detector): {seed: scores}}, rows in the order of posting_ids[fy];
+    settings: {(encoding, detector): params}, written next to the scores as JSON."""
+    path = Path(path)
+    arrays = {f"{fy}|{enc}|{d}|{seed}": np.asarray(s, dtype=float)
+              for (fy, enc, d), per_seed in scores.items() for seed, s in per_seed.items()}
+    arrays.update({f"posting_id|{fy}": np.asarray(ids).astype(str) for fy, ids in posting_ids.items()})
+    np.savez_compressed(path, **arrays)
+    path.with_suffix(".json").write_text(json.dumps({f"{e}|{d}": p for (e, d), p in settings.items()}, indent=2))
+
+
+def load_scores(path, meta: pd.DataFrame) -> tuple[dict, dict]:
+    """Read save_scores output; stop if the row order differs from meta.parquet (D18).
+
+    Returns ({(fy, encoding, detector): {seed: scores}}, {(encoding, detector): params})."""
+    path = Path(path)
+    z = np.load(path)
+    for key in z.files:
+        if key.startswith("posting_id|"):
+            fy = int(key.split("|")[1])
+            expected = meta.loc[meta["fy"] == fy, "posting_id"].astype(str).to_numpy()
+            if not np.array_equal(z[key], expected):
+                raise ValueError(f"row order of FY{fy} differs from meta.parquet: rerun notebook 05")
+    scores = {}
+    for key in z.files:
+        if not key.startswith("posting_id|"):
+            fy, enc, d, seed = key.split("|")
+            scores.setdefault((int(fy), enc, d), {})[int(seed)] = z[key]
+    settings = {tuple(k.split("|")): p for k, p in json.loads(path.with_suffix(".json").read_text()).items()}
+    return scores, settings

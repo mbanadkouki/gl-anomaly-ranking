@@ -1,4 +1,4 @@
-"""Tests for H1 / H2 (src/methods.py) and the detector helpers added in notebook 05.
+"""Tests for H1 / H2 and the prefilter (src/methods.py) and the detector helpers of notebooks 05 and 06.
 
 Run from the project root:  python -m pytest tests -q
 The autoencoder test needs PyTorch and is skipped where it is not installed.
@@ -57,3 +57,49 @@ def test_ae_is_reproducible_and_scores_odd_rows_higher():
     assert a.shape == (len(X),)
     assert np.allclose(a, b)                                    # same seed -> same scores
     assert np.median(a[:5]) > np.median(a[5:])                  # odd rows are rebuilt worse
+
+
+def test_prefilter_b_keeps_only_jet_entries():
+    s = methods.prefilter_b([0.9, 0.8, 0.7, 0.6], [0, 1, 1, 0])
+    assert np.isnan(s[0]) and np.isnan(s[3])
+    assert s[1] == 0.8 and s[2] == 0.7
+
+
+def test_prefilter_b_starts_with_the_h1_list():
+    # H1 = JET entries inside the ML top 3 = entries 1, 2; prefilter B ranks all JET entries
+    scores = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4]
+    jet_any = [0, 1, 1, 0, 1, 1]
+    from src.metrics import review_order
+    h1 = review_order(methods.h1_scores(scores, jet_any, seed=0, n_flag=3), 0)
+    b = review_order(methods.prefilter_b(scores, jet_any), 0)
+    r = methods.same_start(h1, b)
+    assert r == {"n": 2, "same_set": True, "same_positions": 2}
+    assert b.tolist() == [1, 2, 4, 5]                            # B goes on after the H1 list ends
+
+
+def test_prefilter_a_fits_on_jet_entries_only():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(200, 3))
+    jet_any = np.zeros(200, dtype=int)
+    jet_any[:120] = 1
+    X[150] = 50.0                                               # extreme, but outside the JET list
+    out = methods.prefilter_a("lof", X, jet_any, {"n_neighbors": 20}, seeds=(0, 1))
+    for s in out.values():
+        assert np.isnan(s[120:]).all() and not np.isnan(s[:120]).any()
+    # the scores inside equal a detector fitted on the 120 JET rows alone
+    alone = det.lof_scores(X[:120], n_neighbors=20)
+    assert np.allclose(out[0][:120], alone)
+
+
+def test_scores_round_trip_and_row_order_check(tmp_path):
+    meta = pd.DataFrame({"posting_id": ["p1", "p2", "p3"], "fy": [2023, 2023, 2024]})
+    scores = {(2023, "onehot", "lof"): {0: np.array([0.1, 0.2]), 1: np.array([0.1, 0.2])},
+              (2024, "onehot", "lof"): {0: np.array([0.3]), 1: np.array([0.3])}}
+    ids = {fy: meta.loc[meta["fy"] == fy, "posting_id"].to_numpy() for fy in (2023, 2024)}
+    path = tmp_path / "scores.npz"
+    det.save_scores(path, scores, ids, {("onehot", "lof"): {"n_neighbors": 40}})
+    back, settings = det.load_scores(path, meta)
+    assert np.array_equal(back[(2023, "onehot", "lof")][1], [0.1, 0.2])
+    assert settings[("onehot", "lof")] == {"n_neighbors": 40}
+    with pytest.raises(ValueError):
+        det.load_scores(path, meta.iloc[[1, 0, 2]])                # rows in another order

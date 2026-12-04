@@ -1,4 +1,4 @@
-> **Last updated: 2026-12-03 13:45 (Berlin)** — encoding version labels (v2 / v3) removed: there is only one encoding, the 131 columns (W5, W12)
+> **Last updated: 2026-12-04 17:20 (Berlin)** — W22 corrected after the notebook-06 run: B = H1 apart from ties at the H1 cut; H1 list sizes as seed means
 
 # Thesis writing snippets — ready sentences, their reasoning, and where they go
 
@@ -427,6 +427,26 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 ---
 
+### W22. The prefilter in two variants, and why variant B equals H1 inside the budget (D2, D3, D21) — `draft` (4 Dec)
+
+**Sentence (Ch. 3.6, proposed methods):**
+> "In the prefilter approach, all entries flagged by at least one JET form one list, and an unsupervised detector orders this list. Two variants are evaluated, which differ only in the data the detector is fitted on. In variant A, the detector is fitted on the JET entries only, as suggested by Gronewald et al. (2024) as future work; in variant B, it is fitted on the whole fiscal year, and its scores are used to order the JET list. Both variants use the hyperparameters chosen for the detector alone on FY2023 (D21); the encoding is built on the whole year in both. Variant B is closely related to H1: H1 keeps the JET entries among the 2,000 highest scores of the same detector and orders them by the same score. Therefore the first entries of variant B are the H1 list, apart from entries whose score ties with the score at the H1 cut, and the precision of the two lists is identical up to a budget of 500 entries; they differ only after the H1 list ends (on average 1,031 to 1,392 entries in FY2024, depending on the detector). Within the main review budgets, the ML cut-off of H1 shortens the list but does not change which entries are reviewed; the evidence that the prefilter adds beyond H1 comes from variant A."
+
+**نسخهٔ فارسی:**
+> «در روش پیش‌فیلتر، همهٔ سندهایی که دست‌کم یک JET پرچمشان زده یک فهرست می‌سازند و یک detector بدون‌نظارت این فهرست را مرتب می‌کند. دو حالت ارزیابی می‌شود که فقط در داده‌ای که detector روی آن fit می‌شود فرق دارند. در حالت A، ‏detector فقط روی سندهای JET fit می‌شود، همان‌طور که Gronewald et al. (2024) به‌عنوان کار آینده پیشنهاد کرده‌اند؛ در حالت B روی کل سال مالی fit می‌شود و امتیازهایش برای مرتب کردن فهرست JET به کار می‌رود. هر دو حالت همان هایپرپارامترهایی را استفاده می‌کنند که برای detector تنها روی FY2023 انتخاب شده (D21)؛ encoding در هر دو روی کل سال ساخته می‌شود. حالت B به H1 بسیار نزدیک است: H1 سندهای JET داخل ۲٬۰۰۰ امتیاز بالای همان detector را نگه می‌دارد و با همان امتیاز مرتب می‌کند. بنابراین سندهای اول حالت B همان فهرست H1 هستند، جز سندهایی که امتیازشان با امتیاز نقطهٔ برش H1 مساوی است، و دقت دو فهرست تا بودجهٔ 500 سند یکسان است؛ فرقشان فقط بعد از تمام شدن فهرست H1 است (در FY2024 به‌طور میانگین بین 1,031 و 1,392 سند، بسته به detector). در بودجه‌های اصلی، سقف ML در H1 فهرست را کوتاه می‌کند ولی سندهایی را که بررسی می‌شوند عوض نمی‌کند؛ شواهدی که پیش‌فیلتر فراتر از H1 اضافه می‌کند از حالت A می‌آید.»
+
+**Reasoning — how we argued it (4 Dec):**
+1. Found while planning notebook 06: both lists are ordered by one score, and H1 holds the top JET entries of that score, so B starts with H1. Only tied scores (mainly LOF, identical vectors) can stand in another order, because each list draws its own random tie order.
+2. Mohsen: since both variants of D2 are run anyway, this is not a problem — A is the variant that genuinely differs. Consequence: Cut List item 3 (drop variant A) is no longer cuttable.
+3. H1 is kept as defined (D3, ordered by the detector score) rather than reordered by h, so that notebook 05 stays unchanged; the overlap is stated as a finding, not hidden.
+4. D21: A uses the model-only settings, as reported to Smitha and Nazneen on 4 Dec, so that A and B differ only in the training data. Limitation L21: settings chosen on ~51,000 entries are used on ~12,000.
+
+**Where:** Ch. 3.5 (one sentence at H1) and Ch. 3.6 (the paragraph); Ch. 5 (L21).
+
+**Check before use:** notebook 06 run of 4 Dec: "same set" is True for five of six pairs; the exception (autoencoder, embedding) comes from ties at the H1 cut (proof in notebook 06, section 2). P@25–P@500 of B and H1 are identical for all six pairs (cell_06_07).
+
+---
+
 ## Chapter 3 / 4 — wording rules
 
 ### W4. Unsupervised detectors rank; they do not "predict normal" — `draft` (wording rule)
@@ -472,4 +492,4 @@ So in the main setting **only two fields are scaled: `amount` and `lag_days`**, 
 
 ## Later snippets
 
-(add here — W22, …)
+(add here — W23, …)
