@@ -103,3 +103,29 @@ def test_scores_round_trip_and_row_order_check(tmp_path):
     assert settings[("onehot", "lof")] == {"n_neighbors": 40}
     with pytest.raises(ValueError):
         det.load_scores(path, meta.iloc[[1, 0, 2]])                # rows in another order
+
+
+def test_rank01_and_ties():
+    r = methods.rank01([0.1, 0.9, 0.5, 0.5])
+    assert r[1] == 1.0 and r[0] == 0.25 and r[2] == r[3] == 0.625
+
+
+def test_combined_score_ends_and_the_d7_example():
+    scores = [0.3, 0.9, 0.1, 0.5]
+    h = [0, 0, 2, 1]
+    from src.metrics import review_order
+    # alpha = 0: the model order; alpha = 1: the rule order (h), ties broken by the seed
+    assert review_order(methods.combined_score(scores, h, 0.0), 0).tolist() == [1, 3, 0, 2]
+    assert review_order(methods.combined_score(scores, h, 1.0), 0)[:2].tolist() == [2, 3]
+    # D7 example (alpha = 0.5): h = 0 with r = 1 equals h = 1 with r = 0.75
+    assert np.isclose(0.5 * 0 / 4 + 0.5 * 1.0, 0.5 * 1 / 4 + 0.5 * 0.75)
+    s = methods.combined_score(scores, h, 0.5)
+    assert not np.isnan(s).any() and s.shape == (4,)
+
+
+def test_outside_hits_counts_anomalies_outside_the_jets():
+    scores = [0.9, 0.8, 0.7, 0.6]
+    labels = [1, 1, 0, 1]
+    jet_any = [0, 1, 0, 0]
+    assert methods.outside_hits(scores, labels, jet_any, k=2, seed=0) == 1
+    assert methods.outside_hits(scores, labels, jet_any, k=4, seed=0) == 2

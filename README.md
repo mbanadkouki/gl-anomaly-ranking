@@ -60,16 +60,17 @@ gl-anomaly-ranking/
 - `src/metrics.py`: budget-based metrics (P@k, R@k, FP@k, AP; random tie-break over 5 seeds); `tag` adds the label columns (method, detector, …) of the result tables
 - `src/detectors.py`: Isolation Forest and LOF (scikit-learn) and the autoencoder (PyTorch); score: higher = more suspicious; tuning grids and edge rule (D15), per-seed runner; `save_scores` / `load_scores` (scores of notebook 05 for notebooks 06 and 07, with a row-order check)
 - `src/embed.py`: sentence construction (D16: account names, Debit / Credit, "; ") and MiniLM embeddings, stored as unique sentences + per-entry index; the embedding encoding of notebook 05 (D17: PCA onto the non-zero components + scale factor, per fiscal year)
-- `src/methods.py`: the hybrid baselines H1 (JET flag AND detector top 2,000, D3) and H2 (JET flags as extra columns); the JET prefilter in both variants of D2 (B: whole-year scores inside the JET union; A: detector fitted on the JET union only, model-only settings, D21)
+- `src/methods.py`: the hybrid baselines H1 (JET flag AND detector top 2,000, D3) and H2 (JET flags as extra columns); the JET prefilter in both variants of D2 (B: whole-year scores inside the JET union; A: detector fitted on the JET union only, model-only settings, D21); the combined score s = α·h/4 + (1 − α)·r (D7)
 - `tests/test_embed.py`: tests for the sentence construction, the index and D17 (PCA keeps distances, scale factor matches the medians)
-- `tests/test_methods.py`: tests for H1, H2, the prefilter (variant B starts with the H1 list; variant A fits on the JET rows only), the score file round trip, the autoencoder edge rule and the autoencoder (skipped without PyTorch)
+- `tests/test_methods.py`: tests for H1, H2, the prefilter (variant B starts with the H1 list; variant A fits on the JET rows only), the combined score (rank, end points α = 0 / 1, D7 example), anomalies outside the JETs, the score file round trip, the autoencoder edge rule and the autoencoder (skipped without PyTorch)
 - `tests/test_metrics.py`: hand-checkable tests for the metrics (toy ranking computed on paper)
 - `notebooks/01_jets_meta.ipynb`: JET flags from the dataset rule attributes, validation against `src/jets.py`, `data/derived/meta.parquet` + `jet_validation.csv`
 - `notebooks/02_encoding_onehot.ipynb`: one-hot + padding encoding → `data/derived/X_onehot.npz` + `onehot_features.json`
 - `notebooks/03_baselines.ipynb`: random, JET-only, Isolation Forest, LOF; tuned on FY2023, reported on FY2024 → `results/03_baselines.csv`
 - `notebooks/04_encoding_embeddings.ipynb`: 29 distinct sentences → all-MiniLM-L6-v2 embeddings → `data/derived/emb.npy`, `emb_index.npy`, `emb.json` (needs sentence-transformers)
 - `notebooks/05_baselines_complete.ipynb`: embedding encoding (D17), autoencoder, H1, H2 on both encodings; tuned on FY2023, reported on FY2024; D17 scale sensitivity → `results/05_baselines_complete.csv`; model-only scores of both years → `data/derived/scores_05.npz` + `.json` (needs PyTorch)
-- `notebooks/06_proposed_prefilter.ipynb`: JET prefilter on FY2024, variant B (whole-year scores, check against H1) and variant A (detectors fitted on the JET union) → `results/06_proposed_prefilter.csv` (needs PyTorch)
+- `notebooks/06_proposed_prefilter.ipynb`: JET prefilter on FY2024, variant B (whole-year scores, check against H1) and variant A (detectors fitted on the JET union) → `results/06_proposed_prefilter.csv`; variant-A scores → `data/derived/scores_06.npz` (needs PyTorch)
+- `notebooks/07_combined_score.ipynb`: combined rule and model score over the whole ledger; α chosen on FY2023 from {0.25, 0.5, 0.75}, reported on FY2024 with α = 0.5 alongside and the sweep 0 … 1; anomalies outside the JET list reached within k → `results/07_combined_score.csv`, `data/derived/scores_07.npz` (no PyTorch needed)
 
 **Planned:** `src/stats.py`, `run.py`, `configs/`
 

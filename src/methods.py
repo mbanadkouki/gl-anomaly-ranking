@@ -11,6 +11,8 @@ H2: the four JET flags J1-J4 are added to the encoding as 0/1 columns and the de
 Prefilter (proposal step 4 a, D2): only the entries of the JET union are on the list, ranked by a
     detector score. Variant B uses the scores of the detector fitted on the whole year; variant A
     fits the detector on the JET entries only, with the model-only setting (D21).
+Combined score (proposal step 4 b, D7): s = alpha * h / 4 + (1 - alpha) * r over the whole year,
+    h = number of JETs hit (0-4), r = the detector score as a rank in (0, 1]; every entry is on the list.
 """
 from __future__ import annotations
 
@@ -70,3 +72,23 @@ def same_start(order_a, order_b) -> dict:
     n = min(a.size, b.size)
     return {"n": n, "same_set": bool(np.array_equal(np.sort(a[:n]), np.sort(b[:n]))),
             "same_positions": int((a[:n] == b[:n]).sum())}
+
+
+ALPHAS_SELECT = (0.25, 0.5, 0.75)        # D7: alpha chosen on FY2023 among these
+ALPHAS_SWEEP = (0.0, 0.25, 0.5, 0.75, 1.0)   # D7: sensitivity; 0 = model order, 1 = rule order
+
+
+def rank01(scores) -> np.ndarray:
+    """Detector score as a rank in (0, 1]: the highest score gets 1; tied scores share their mean rank."""
+    return pd.Series(np.asarray(scores, dtype=float)).rank(method="average", pct=True).to_numpy()
+
+
+def combined_score(scores, h, alpha: float) -> np.ndarray:
+    """D7: s = alpha * h / 4 + (1 - alpha) * r for every entry of the year (no NaN, no filter)."""
+    return alpha * np.asarray(h, dtype=float) / 4 + (1 - alpha) * rank01(scores)
+
+
+def outside_hits(scores, labels, jet_any, k: int, seed: int) -> int:
+    """Anomalies outside the JET union among the first k entries of the review order (RQ3)."""
+    top = review_order(scores, seed)[:k]
+    return int(((np.asarray(labels)[top] == 1) & (np.asarray(jet_any)[top] == 0)).sum())
