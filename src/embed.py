@@ -2,7 +2,7 @@
 
 Decision D16 (Decisions sheet of Thesis_Execution_Plan.xlsx):
   - The embedding replaces only the "account + debit/credit per line" block of the one-hot
-    encoding; all other one-hot columns stay identical and are appended in notebook 05 (D17).
+    encoding; all other one-hot columns stay identical and are appended in notebook 04 (D17).
   - Sentence: the list structure of Bakumenko et al. (2025) with three changes, each for a
     reason: account NAME instead of code (a name carries meaning, a code does not), the words
     Debit / Credit without a repeated field prefix (identical tokens make all sentences alike),
@@ -12,7 +12,7 @@ Decision D16 (Decisions sheet of Thesis_Execution_Plan.xlsx):
 The whole ledger has only 29 distinct sentences, so only the unique sentences are embedded
 and stored, plus an index that maps every entry (meta.parquet order) to its sentence.
 
-Decision D17 (notebook 05): before the embedding is put next to the other columns, it is
+Decision D17 (notebook 04): before the embedding is put next to the other columns, it is
   1. rotated by a PCA onto all components with non-zero variance (at most 28, because there
      are only 29 distinct sentences): no information is lost and distances do not change, but
      Isolation Forest sees at most 28 instead of 384 embedding columns;
@@ -87,23 +87,17 @@ def load(out_dir: Path | str, expand: bool = True):
     return (emb[index] if expand else emb), info
 
 
-def non_account_columns(feature_info: list[dict], groups: dict) -> list[int]:
+def non_account_columns(feature_info: list[dict]) -> list[int]:
     """Columns of the one-hot encoding that stay next to the embedding (D16):
-    every column of the active groups except the per-slot account and side one-hots."""
-    keep = []
-    for i, f in enumerate(feature_info):
-        if not groups.get(f["group"], False):
-            continue
-        is_slot_cat = f["slot"] is not None and ("_acct_" in f["name"] or "_cd_" in f["name"])
-        if not is_slot_cat:
-            keep.append(i)
-    return keep
+    every column except the per-slot account and side one-hots (15 of 131)."""
+    return [i for i, f in enumerate(feature_info)
+            if not (f["slot"] is not None and ("_acct_" in f["name"] or "_cd_" in f["name"]))]
 
 
-def account_columns(feature_info: list[dict], groups: dict) -> list[int]:
-    """The per-slot account and side one-hot columns: the block the embedding replaces (D16)."""
-    keep = set(non_account_columns(feature_info, groups))
-    return [i for i, f in enumerate(feature_info) if groups.get(f["group"], False) and i not in keep]
+def account_columns(feature_info: list[dict]) -> list[int]:
+    """The per-slot account and side one-hot columns: the block the embedding replaces (D16, 116 of 131)."""
+    keep = set(non_account_columns(feature_info))
+    return [i for i in range(len(feature_info)) if i not in keep]
 
 
 # ---------------------------------------------------------------- D17: PCA + scale factor

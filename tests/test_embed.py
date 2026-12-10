@@ -49,12 +49,11 @@ def test_non_account_columns_drop_only_slot_account_and_side():
             {"name": "s1_cd_D", "group": "lines", "slot": 1},
             {"name": "s1_amount", "group": "lines", "slot": 1},
             {"name": "user_Max", "group": "lines", "slot": None},
-            {"name": "nwh_dist", "group": "nwh_dist", "slot": None}]
-    groups = {"lines": True, "nwh_dist": False}
-    assert embed.non_account_columns(info, groups) == [2, 3]
+            {"name": "nwh", "group": "calendar_flags", "slot": None}]
+    assert embed.non_account_columns(info) == [2, 3, 4]
 
 
-# ---------------------------------------------------------------- D17 (notebook 05)
+# ---------------------------------------------------------------- D17 (notebook 04)
 def _toy_embedding(n_entries=600, n_sentences=5, dim=384, seed=0):
     """n_sentences distinct unit vectors, repeated over n_entries entries (like the 29 sentences)."""
     rng = np.random.default_rng(seed)
@@ -88,9 +87,8 @@ def test_account_columns_are_the_complement_of_the_non_account_columns():
     info = [{"name": "s1_acct_1600", "group": "lines", "slot": 1},
             {"name": "s1_cd_D", "group": "lines", "slot": 1},
             {"name": "s1_amount", "group": "lines", "slot": 1},
-            {"name": "nwh_dist", "group": "nwh_dist", "slot": None}]
-    groups = {"lines": True, "nwh_dist": False}
-    assert embed.account_columns(info, groups) == [0, 1]
+            {"name": "nwh", "group": "calendar_flags", "slot": None}]
+    assert embed.account_columns(info) == [0, 1]
 
 
 def test_pca_check_reports_no_loss():

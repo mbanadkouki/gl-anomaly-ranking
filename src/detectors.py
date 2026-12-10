@@ -185,7 +185,7 @@ def params_label(params: dict) -> str:
 
 
 def save_scores(path, scores: dict, posting_ids: dict, settings: dict) -> None:
-    """Store detector scores for later notebooks (notebook 05 -> 06, 07).
+    """Store detector scores for later notebooks (notebook 04 -> 06, 07).
 
     scores: {(fy, encoding, detector): {seed: scores}}, rows in the order of posting_ids[fy];
     settings: {(encoding, detector): params}, written next to the scores as JSON."""
@@ -208,7 +208,7 @@ def load_scores(path, meta: pd.DataFrame) -> tuple[dict, dict]:
             fy = int(key.split("|")[1])
             expected = meta.loc[meta["fy"] == fy, "posting_id"].astype(str).to_numpy()
             if not np.array_equal(z[key], expected):
-                raise ValueError(f"row order of FY{fy} differs from meta.parquet: rerun notebook 05")
+                raise ValueError(f"row order of FY{fy} differs from meta.parquet: rerun notebook 04")
     scores = {}
     for key in z.files:
         if not key.startswith("posting_id|"):

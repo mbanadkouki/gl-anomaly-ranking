@@ -1,4 +1,4 @@
-"""Tests for H1 / H2 and the prefilter (src/methods.py) and the detector helpers of notebooks 05 and 06.
+"""Tests for H1 / H2 and the prefilter (src/methods.py) and the detector helpers of notebooks 04 and 05.
 
 Run from the project root:  python -m pytest tests -q
 The autoencoder test needs PyTorch and is skipped where it is not installed.

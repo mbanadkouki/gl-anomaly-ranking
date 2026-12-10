@@ -1,4 +1,4 @@
-﻿"""Tests for src/encode.py and the helpers of notebook 02: entry amount, the guards that stop on
+"""Tests for src/encode.py and the helpers of notebook 02: entry amount, the guards that stop on
 mismatched inputs, save / load with the row-order check, the Wilson interval, and the structure
 of the one-hot matrix (moved here from notebook 02, section 8, on 2 Dec 2026: these checks test
 the code, not the data, so they run on a small hand-made ledger).
@@ -111,8 +111,16 @@ def test_onehot_structure():
     for prefix in ["user_", "weekend_"]:
         idx = [i for i, n in enumerate(names) if n.startswith(prefix)]
         assert (dense[:, idx].sum(axis=1) == 1).all()             # one user / weekend category per entry
-    for nm in ["lag_days", "nwh_dist"]:
-        assert (dense[:, col[nm]] >= 0).all() and (dense[:, col[nm]] <= 1 + 1e-6).all()
+    assert (dense[:, col["lag_days"]] >= 0).all() and (dense[:, col["lag_days"]] <= 1 + 1e-6).all()
+    assert X.shape[1] == len(info) == 4 * (len(set(lines["gl_account"])) + 1 + 3 + 1) + len(set(lines["user"])) + 3 + 1 + 1
+
+
+def test_scaler_is_log1p_then_minmax():
+    x = np.array([0.0, 1.0, 9.0, 99.0])
+    sc = fe.Scaler().fit(x)
+    z = np.log1p(x)
+    assert np.allclose(sc.transform(x), (z - z.min()) / (z.max() - z.min()))
+    assert sc.transform(x).min() == 0 and np.isclose(sc.transform(x).max(), 1)
 
 
 def test_onehot_rows_follow_meta_and_d9_order():

@@ -1,4 +1,4 @@
-﻿"""One-hot + padding encoding of journal entries (notebook 02_encoding_onehot).
+"""One-hot + padding encoding of journal entries (notebook 02_encoding_onehot).
 
 Design decisions are documented in the Decisions sheet of Thesis_Execution_Plan.xlsx
 (review of 25 Nov 2026):
@@ -7,7 +7,10 @@ Design decisions are documented in the Decisions sheet of Thesis_Execution_Plan.
   D4  time features = lag_days + weekend + nwh; promptly is NOT a feature (binning of lag_days)
   D13 user once per entry; tax_rate and n_lines are NOT features (determined by the account
       pattern; n_lines is also visible in the PAD slots) - redundancy check of 26 Nov
-  D11 nwh_dist, hour sin/cos, weekday sin/cos checked and dropped (built only for the data checks)
+  D11 nwh_dist, hour sin/cos, weekday sin/cos checked and dropped (checks in notebook 02 only)
+
+build_onehot builds only the 131 columns that every experiment uses (no feature ablations, D20);
+the candidate fields that were checked and dropped are computed in notebook 02 from entry_table.
 
 Everything is aligned to the row order of data/derived/meta.parquet (posting_id).
 Fitted parameters are stored as JSON (no pickle).
@@ -30,23 +33,6 @@ from .load import WORK_START, WORK_END   # working window of the dataset flag nw
 
 MAX_LINES = 4   # longest entry in the ledger (1 entry has 4 lines)
 PAD = "PAD"
-
-# The feature setting of every experiment (D4, D11, D13; 25 Nov 2026). The groups set to False are built
-# only for the checks of notebook 02 (sections 5-8) and are used by no model; feature ablations are
-# left to future work (D20). select_columns() keeps the groups set to True.
-FEATURE_GROUPS_MAIN = {
-    "lines": True,           # per-slot account / side / amount, user
-    "calendar_flags": True,  # weekend, nwh
-    "lag_days": True,        # continuous entry lag (D4)
-    "promptly": False,       # dropped (D4): deterministic binning of lag_days
-    "tax_rate": False,       # dropped (D13): deterministic function of the accounts
-    "n_lines": False,        # dropped (D13, 26 Nov): determined by the account pattern, already in the PAD slots
-    "nwh_dist": False,       # dropped (D11): no gradient in the data
-    "hour_cyc": False,       # dropped (D11)
-    "wday_cyc": False,       # dropped (D11)
-}
-ALL_GROUPS = list(FEATURE_GROUPS_MAIN)
-
 
 # ---------------------------------------------------------------- line order (D9)
 def sort_lines(lines: pd.DataFrame) -> pd.DataFrame:
@@ -73,42 +59,25 @@ def order_changes(sorted_lines: pd.DataFrame) -> pd.Series:
 # ---------------------------------------------------------------- scaling (D10)
 @dataclass
 class Scaler:
-    """optional log1p -> robust (median / IQR) -> min-max.
+    """log1p -> min-max to [0, 1].
 
     D10 (25 Nov 2026): the scaler is part of the fitted pipeline and is fitted on the
     same fiscal year as the detector, so every year is scaled with its own parameters
-    and ends in [0, 1]."""
-    log1p: bool
-    robust: bool
-    median: float = 0.0
-    iqr: float = 1.0
+    and ends in [0, 1]. A robust step (median / IQR) between log1p and min-max, as in
+    Gronewald et al. (2024), would not change the result: min-max removes any shift and
+    positive rescaling before it (W6; checked in notebook 02, cell_02_14)."""
     zmin: float = 0.0
     zmax: float = 1.0
 
-    def _pre(self, x):
-        x = np.asarray(x, dtype=float)
-        if self.log1p:
-            x = np.log1p(x)
-        if self.robust:
-            x = (x - self.median) / self.iqr
-        return x
-
     def fit(self, x_year):
-        x = np.asarray(x_year, dtype=float)
-        if self.log1p:
-            x = np.log1p(x)
-        if self.robust:
-            q1, q3 = np.percentile(x, [25, 75])
-            self.median = float(np.median(x))
-            self.iqr = float(q3 - q1) if q3 > q1 else 1.0
-        z = self._pre(x_year)
+        z = np.log1p(np.asarray(x_year, dtype=float))
         self.zmin, self.zmax = float(z.min()), float(z.max())
         if self.zmax == self.zmin:
             self.zmax = self.zmin + 1.0
         return self
 
     def transform(self, x):
-        return (self._pre(x) - self.zmin) / (self.zmax - self.zmin)
+        return (np.log1p(np.asarray(x, dtype=float)) - self.zmin) / (self.zmax - self.zmin)
 
 
 # ---------------------------------------------------------------- entry table
@@ -158,11 +127,13 @@ def _onehot(values, categories):
 
 
 def build_onehot(lines: pd.DataFrame, meta: pd.DataFrame):
-    """Return (X csr float32, feature_info list, params dict, sorted lines, entry table).
+    """Return (X csr float32 with the 131 columns of every experiment, feature_info list,
+    params dict, sorted lines, entry table).
 
     lines: raw posting lines (CSV), meta: meta.parquet. Numeric columns are scaled per
     fiscal year (D10); category lists come from the whole ledger so both years have the
-    same columns (no labels involved).
+    same columns (no labels involved). Column order: per slot account one-hot, side one-hot
+    and amount (4 x 30 = 120), user (6), weekend (3), nwh (1), lag_days (1).
     """
     check_same_entries(lines, meta)
     sl = sort_lines(lines)
@@ -174,25 +145,20 @@ def build_onehot(lines: pd.DataFrame, meta: pd.DataFrame):
 
     accounts = sorted(lines["gl_account"].unique().tolist())
     users = sorted(lines["user"].unique().tolist())
-    taxes = sorted(lines["tax_rate"].unique().tolist())
 
     # per-year scaling (D10): fit and transform inside each fiscal year
     years = sorted(ent["fy"].unique().tolist())
     amount_scaled = np.zeros(len(sl))
     lag_scaled = np.zeros(n)
-    dist_scaled = np.zeros(n)
     scaler_params = {}
     for fy in years:
         m_line = (sl["fy"] == fy).to_numpy()
         m_ent = (ent["fy"] == fy).to_numpy()
-        a_sc = Scaler(log1p=True, robust=True).fit(sl.loc[m_line, "amount"])
-        l_sc = Scaler(log1p=True, robust=True).fit(ent.loc[m_ent, "lag_days_raw"])
-        d_max = float(ent.loc[m_ent, "nwh_dist_raw"].max()) or 1.0
+        a_sc = Scaler().fit(sl.loc[m_line, "amount"])
+        l_sc = Scaler().fit(ent.loc[m_ent, "lag_days_raw"])
         amount_scaled[m_line] = a_sc.transform(sl.loc[m_line, "amount"].to_numpy())
         lag_scaled[m_ent] = l_sc.transform(ent.loc[m_ent, "lag_days_raw"].to_numpy())
-        dist_scaled[m_ent] = ent.loc[m_ent, "nwh_dist_raw"].to_numpy() / d_max
-        scaler_params[int(fy)] = {"amount": asdict(a_sc), "lag_days": asdict(l_sc),
-                                  "nwh_dist": {"divide_by_year_max": d_max}}
+        scaler_params[int(fy)] = {"amount": asdict(a_sc), "lag_days": asdict(l_sc)}
     sl["amount_scaled"] = amount_scaled
 
     blocks, info = [], []
@@ -218,15 +184,10 @@ def build_onehot(lines: pd.DataFrame, meta: pd.DataFrame):
         add(_onehot(side, ["D", "C", PAD]), [f"s{s+1}_cd_{c}" for c in ["D", "C", PAD]], "lines", s + 1)
         add(amt.reshape(-1, 1), [f"s{s+1}_amount"], "lines", s + 1)
 
-    # --- per-entry attributes (group "lines", D13: once per entry)
-    # D13 (26 Nov): n_lines is determined by the account pattern and already visible in the PAD slots
-    add(((ent["n_lines"].to_numpy() - 2) / (MAX_LINES - 2)).reshape(-1, 1), ["n_lines"], "n_lines")
+    # --- per-entry attributes (D13: once per entry)
     add(_onehot(ent["user"].to_numpy(), users), [f"user_{u}" for u in users], "lines")
-    # D13: tax_rate is a deterministic function of the accounts -> own group, off
-    add(_onehot(ent["tax_rate"].to_numpy(), taxes), [f"tax_{t:g}" for t in taxes], "tax_rate")
 
-    # --- calendar flags (D4); promptly is a binning of lag_days -> own group, off
-    add(((ent["promptly"].to_numpy() - 1) / 2).reshape(-1, 1), ["promptly"], "promptly")
+    # --- calendar flags (D4)
     add(_onehot(ent["weekend"].to_numpy(), [0, 1, 2]),
         ["weekend_weekday", "weekend_sat", "weekend_sun"], "calendar_flags")
     add(ent["nwh"].to_numpy().reshape(-1, 1).astype(float), ["nwh"], "calendar_flags")
@@ -234,36 +195,20 @@ def build_onehot(lines: pd.DataFrame, meta: pd.DataFrame):
     # --- lag_days (D4)
     add(lag_scaled.reshape(-1, 1), ["lag_days"], "lag_days")
 
-    # --- D11: checked and dropped (kept only so the data checks can be reproduced)
-    add(dist_scaled.reshape(-1, 1), ["nwh_dist"], "nwh_dist")
-    a = 2 * np.pi * ent["hour_t"].to_numpy() / 24
-    add(np.c_[np.sin(a), np.cos(a)], ["hour_sin", "hour_cos"], "hour_cyc")
-    w = 2 * np.pi * ent["wday"].to_numpy() / 7
-    add(np.c_[np.sin(w), np.cos(w)], ["wday_sin", "wday_cos"], "wday_cyc")
-
     X = sparse.hstack(blocks, format="csr", dtype=np.float32)
     X.eliminate_zeros()
     params = {
         "scaling": "per fiscal year (D10)",
         "max_lines": MAX_LINES,
         "line_order": "D before C, then gl_account asc, then amount desc, then CSV position (D9)",
-        "categories": {"gl_account": accounts, "user": users, "tax_rate": taxes},
+        "categories": {"gl_account": accounts, "user": users},
         "scalers": scaler_params,
         "working_window": [WORK_START, WORK_END],
     }
     return X, info, params, sl, ent
 
 
-# ---------------------------------------------------------------- selection / IO
-def select_columns(X, feature_info, groups: dict):
-    """Keep only the columns whose group is switched on. Returns (X_sel, names)."""
-    unknown = set(groups) - set(ALL_GROUPS)
-    if unknown:
-        raise ValueError(f"unknown groups: {unknown}")
-    keep = [i for i, f in enumerate(feature_info) if groups.get(f["group"], False)]
-    return X[:, keep], [feature_info[i]["name"] for i in keep]
-
-
+# ---------------------------------------------------------------- IO
 def save_encoding(X, feature_info, params, x_path, json_path, posting_ids):
     """Write the matrix (npz) and, in the JSON, the columns, the fitted parameters and the
     row order (posting_id of every row). The row order is what load_encoding checks."""
@@ -279,7 +224,7 @@ def load_encoding(x_path, json_path, meta: pd.DataFrame):
     If the matrix and meta.parquet came from different runs, labels and scores would be
     shifted without any error, so this check replaces any row check in the notebooks.
     Rule (README, run order): rerun notebook 02 whenever src/encode.py changes; the final
-    results run notebooks 01-09 in order.
+    results run notebooks 01-08 in order.
     """
     X = sparse.load_npz(x_path).tocsr()
     with open(json_path, encoding="utf-8") as f:

@@ -327,7 +327,7 @@ def fig_association_heatmap(m: pd.DataFrame, title: str):
 
 def fig_duplicate_groups(X_dense: np.ndarray, k_marks=(40, 50, 100, 200), title: str = ""):
     """D15: size of the groups of identical encoded vectors (log scale); dotted lines = LOF grid
-    (50, 100, 200) and the edge step k = 40 tested in notebook 03 (detectors.edge_extension)."""
+    (50, 100, 200) and the edge step k = 40 tested in notebook 04 (detectors.edge_extension)."""
     _, counts = np.unique(X_dense, axis=0, return_counts=True)
     sizes, freq = np.unique(counts, return_counts=True)
     fig, ax = plt.subplots(figsize=(6.0, 2.8))
@@ -389,7 +389,7 @@ def fig_precision_by_h(by_h: pd.DataFrame, base: float):
     return fig
 
 
-# ---------------------------------------------------------------- baselines (notebook 03, Ch. 4)
+# ---------------------------------------------------------------- baselines (notebook 04, Ch. 4)
 METHOD_STYLE = {
     "random_ledger":    dict(color=GREY, ls=":", label="random, whole ledger"),
     "random_jet_union": dict(color=GREY, ls="--", label="random inside JET union"),

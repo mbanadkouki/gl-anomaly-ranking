@@ -1,4 +1,4 @@
-"""Hybrid baselines of Gronewald et al. (2024), H1 and H2 (notebook 05), and the JET prefilter (notebook 06).
+"""Hybrid baselines of Gronewald et al. (2024), H1 and H2 (notebook 04), and the JET prefilter (notebook 05).
 
 H1 (D3): an entry is flagged by the detector if it is among the 2,000 highest scores of the
     year (= the largest review budget of D14, fixed in advance, no labels). The H1 list keeps the
