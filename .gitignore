@@ -29,6 +29,7 @@ src/data/
 *.parquet
 *.csv
 !results/*.csv
+!results/tables/*.csv
 *.xlsx
 *.xls
 !data/*.md

@@ -422,3 +422,116 @@ def fig_budget_curves(summary: pd.DataFrame, title: str = ""):
         fig.suptitle(title, fontsize=10)
     fig.tight_layout()
     return fig
+
+
+# ------------------------------------------------------------------ notebook 08: result figures (Ch. 4)
+# Colour carries one job: the two proposed methods are coloured (blue, orange; checked with the
+# dataviz palette validator), every baseline is grey or black and told apart by its line style.
+ORANGE = "#f47230"
+RESULT_STYLE = {
+    "jet_only":    dict(color=INK, ls="--", marker="o", label="JET-only"),
+    "model_only":  dict(color=INK2, ls="-", marker="o", label="model-only"),
+    "h1":          dict(color=GREY, ls=":", marker="s", label="H1 (= prefilter B)"),
+    "h2":          dict(color=GREY, ls="-.", marker="^", label="H2"),
+    "prefilter_a": dict(color=ORANGE, ls="-", marker="D", label="prefilter A"),
+    "combined":    dict(color=BLUE, ls="-", marker="o", label="combined score"),
+}
+DETECTOR_NAME = {"iforest": "Isolation Forest", "lof": "LOF", "ae": "Autoencoder"}
+ENCODING_NAME = {"onehot": "one-hot", "embedding": "embedding"}
+
+
+def _budget_axis(ax, ks):
+    ax.set_xscale("log")
+    ax.set_xticks(ks)
+    ax.set_xticklabels([f"{k:,}" for k in ks], fontsize=7)
+    ax.minorticks_off()
+
+
+def fig_rq1_budget_curves(curves: pd.DataFrame, value: str = "precision", ylabel: str = "precision@k"):
+    """Grid of panels (rows = encoding, columns = detector): `value` against the budget k, one line per method.
+
+    `curves`: one row per method, detector, encoding and k with the column `value`; JET-only has
+    detector and encoding '-' and is drawn in every panel. NaN values (list shorter than k) are not drawn."""
+    ks = sorted(curves["k"].unique())
+    fig, axes = plt.subplots(2, 3, figsize=(10.5, 5.6), sharex=True, sharey=True)
+    jet = curves[curves["method"] == "jet_only"]
+    for r, enc in enumerate(ENCODING_NAME):
+        for c, detector in enumerate(DETECTOR_NAME):
+            ax = axes[r, c]
+            part = pd.concat([jet, curves[(curves["encoding"] == enc) & (curves["detector"] == detector)]])
+            for method, st in RESULT_STYLE.items():
+                t = part[part["method"] == method].sort_values("k")
+                if len(t):
+                    ax.plot(t["k"], t[value], lw=1.6 if method in ("combined", "prefilter_a") else 1.2,
+                            ms=3.5, **st)
+            _budget_axis(ax, ks)
+            ax.set_title(f"{DETECTOR_NAME[detector]} · {ENCODING_NAME[enc]}")
+            _pct_axis(ax)
+            if c == 0:
+                ax.set_ylabel(ylabel)
+            if r == 1:
+                ax.set_xlabel("review budget k (entries)")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=6, frameon=False, fontsize=8, bbox_to_anchor=(0.5, -0.02))
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    return fig
+
+
+def fig_forest(rows: pd.DataFrame, panels: list, xlabel: str, title: str = ""):
+    """Forest plot of paired bootstrap differences: one panel per value of `panels`
+    (column 'panel'), one line per row label (column 'label'), point = difference on the real
+    ledger, bar = 95 % interval. Column 'series' (at most two values) is drawn as filled black /
+    open grey markers, slightly offset. A vertical line marks 0."""
+    labels = list(dict.fromkeys(rows["label"]))
+    series = list(dict.fromkeys(rows["series"]))
+    marks = [dict(color=INK, mfc=INK), dict(color=INK2, mfc="white")]
+    fig, axes = plt.subplots(1, len(panels), figsize=(2.6 * len(panels) + 1.6, 0.28 * len(labels) + 1.2),
+                             sharey=True, squeeze=False)
+    for ax, panel in zip(axes[0], panels):
+        part = rows[rows["panel"] == panel]
+        for j, s in enumerate(series):
+            t = part[part["series"] == s].set_index("label").reindex(labels)
+            y = np.arange(len(labels)) + (j - (len(series) - 1) / 2) * 0.25
+            ax.errorbar(t["difference"], y, xerr=[t["difference"] - t["ci_low"], t["ci_high"] - t["difference"]],
+                        fmt="o", ms=4, lw=1.2, capsize=0, label=s, **marks[j])
+        ax.axvline(0, color=INK2, lw=0.8)
+        ax.set_title(panel)
+        ax.grid(axis="x", color=GRID, lw=0.6)
+        ax.grid(axis="y", visible=False)
+        ax.set_xlabel(xlabel)
+    axes[0][0].set_yticks(np.arange(len(labels)))
+    axes[0][0].set_yticklabels(labels, fontsize=8)
+    axes[0][0].invert_yaxis()
+    if len(series) > 1:
+        axes[0][-1].legend(frameon=False, fontsize=8, loc="lower right")
+    if title:
+        fig.suptitle(title, fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
+def fig_type_heatmap(recall: pd.DataFrame, hits: pd.DataFrame, title: str = "", split: int | None = None):
+    """Heatmap of recall per marking (columns) for every list (rows), one sequential blue;
+    each cell shows the mean number of hits. `recall` and `hits` have the same index and columns.
+    `split`: column position of a vertical separator (e.g. between two budgets)."""
+    cmap = matplotlib.colors.LinearSegmentedColormap.from_list("blue", ["#ffffff", "#cce3fd", "#6aabf1", "#1757ac"])
+    fig, ax = plt.subplots(figsize=(0.55 * recall.shape[1] + 3.2, 0.3 * recall.shape[0] + 1.4))
+    ax.imshow(recall.to_numpy(dtype=float), cmap=cmap, vmin=0, vmax=1, aspect="auto")
+    for i in range(recall.shape[0]):
+        for j in range(recall.shape[1]):
+            v, h = recall.iat[i, j], hits.iat[i, j]
+            ax.text(j, i, f"{h:.0f}", ha="center", va="center", fontsize=7, color="white" if v > 0.6 else INK)
+    ax.set_xticks(range(recall.shape[1]))
+    ax.set_xticklabels(recall.columns, fontsize=7.5)
+    ax.set_yticks(range(recall.shape[0]))
+    ax.set_yticklabels(recall.index, fontsize=7.5)
+    ax.tick_params(length=0)
+    ax.grid(False)
+    if split:
+        ax.axvline(split - 0.5, color=INK, lw=1.2)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    if title:
+        ax.set_title(title)
+    fig.tight_layout()
+    return fig

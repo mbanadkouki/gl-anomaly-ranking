@@ -1,0 +1,24 @@
+encoding,detector,params,chosen,AP FY2023,AP FY2024,P@100 FY2024,P@1000 FY2024
+onehot,iforest,n_estimators=300;max_samples=4096,True,0.0633,0.0613,0.07,0.0888
+onehot,iforest,n_estimators=300;max_samples=2048,False,0.0574,0.053,0.038,0.0792
+onehot,iforest,n_estimators=100;max_samples=256,False,0.0526,0.0433,0.028,0.07
+onehot,iforest,n_estimators=300;max_samples=256,False,0.0515,0.0455,0.028,0.0744
+onehot,lof,n_neighbors=40,True,0.1179,0.1443,0.31,0.191
+onehot,lof,n_neighbors=50,False,0.1162,0.1526,0.35,0.205
+onehot,lof,n_neighbors=100,False,0.1009,0.1441,0.31,0.2
+onehot,lof,n_neighbors=200,False,0.0842,0.1114,0.15,0.138
+onehot,ae,bottleneck=16,True,0.1163,0.0993,0.45,0.0972
+onehot,ae,bottleneck=8,False,0.0934,0.1034,0.3,0.128
+onehot,ae,bottleneck=32,False,0.059,0.0495,0.02,0.0624
+embedding,iforest,n_estimators=300;max_samples=4096,True,0.0943,0.0867,0.274,0.0832
+embedding,iforest,n_estimators=300;max_samples=2048,False,0.0911,0.0773,0.27,0.0824
+embedding,iforest,n_estimators=100;max_samples=256,False,0.0463,0.0457,0.034,0.0814
+embedding,iforest,n_estimators=300;max_samples=256,False,0.0452,0.0434,0.0,0.0818
+embedding,lof,n_neighbors=50,True,0.1145,0.1587,0.33,0.206
+embedding,lof,n_neighbors=40,False,0.1137,0.148,0.36,0.191
+embedding,lof,n_neighbors=100,False,0.0904,0.1242,0.25,0.2
+embedding,lof,n_neighbors=200,False,0.0864,0.1122,0.18,0.149
+embedding,ae,bottleneck=8,True,0.0895,0.0767,0.108,0.1332
+embedding,ae,bottleneck=16,False,0.083,0.0625,0.108,0.0848
+embedding,ae,bottleneck=4,False,0.0691,0.0821,0.128,0.1164
+embedding,ae,bottleneck=32,False,0.0559,0.0511,0.166,0.059

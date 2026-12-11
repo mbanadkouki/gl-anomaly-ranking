@@ -1,0 +1,57 @@
+marking,k,n,best recall,hits,ceiling,best list(s)
+M1,25,60,0.367,22.0,0.417,H1 · IF · embedding
+M1,50,60,0.437,26.2,0.833,combined · AE · one-hot
+M1,100,60,0.6,36.0,1.0,combined · IF · embedding
+M1,250,60,0.983,59.0,1.0,combined · LOF · one-hot; combined · LOF · embedding
+M1,500,60,0.983,59.0,1.0,combined · LOF · one-hot; combined · LOF · embedding
+M1,1000,60,1.0,60.0,1.0,H2 · IF · one-hot; model-only · LOF · one-hot; H1 · LOF · one-hot (+3 more)
+M1,2000,60,1.0,60.0,1.0,H2 · IF · one-hot; model-only · LOF · one-hot; H1 · LOF · one-hot (+7 more)
+M2,25,30,0.1,3.0,0.833,combined · IF · one-hot; combined · LOF · one-hot; combined · IF · embedding (+2 more)
+M2,50,30,0.133,4.0,1.0,combined · LOF · one-hot; combined · LOF · embedding
+M2,100,30,0.147,4.4,1.0,JET-only
+M2,250,30,0.367,11.0,1.0,combined · IF · embedding
+M2,500,30,0.533,16.0,1.0,H2 · AE · one-hot
+M2,1000,30,0.907,27.2,1.0,H2 · AE · one-hot
+M2,2000,30,0.987,29.6,1.0,H2 · AE · one-hot
+M3,25,60,0.0,0.0,0.417,none (no list finds any)
+M3,50,60,0.0,0.0,0.833,none (no list finds any)
+M3,100,60,0.01,0.6,1.0,prefilter A · IF · embedding
+M3,250,60,0.067,4.0,1.0,prefilter A · LOF · one-hot; prefilter A · LOF · embedding
+M3,500,60,0.117,7.0,1.0,prefilter A · LOF · one-hot
+M3,1000,60,0.233,14.0,1.0,H2 · LOF · one-hot; H2 · LOF · embedding
+M3,2000,60,0.553,33.2,1.0,prefilter A · IF · one-hot
+M4,25,60,0.0,0.0,0.417,none (no list finds any)
+M4,50,60,0.0,0.0,0.833,none (no list finds any)
+M4,100,60,0.027,1.6,1.0,prefilter A · AE · one-hot
+M4,250,60,0.203,12.2,1.0,prefilter A · AE · one-hot
+M4,500,60,0.59,35.4,1.0,prefilter A · AE · one-hot
+M4,1000,60,1.0,60.0,1.0,model-only · LOF · embedding; H1 · LOF · embedding
+M4,2000,60,1.0,60.0,1.0,combined · LOF · one-hot; model-only · LOF · embedding; H1 · LOF · embedding (+1 more)
+M5,25,50,0.044,2.2,0.5,combined · AE · embedding
+M5,50,50,0.14,7.0,1.0,H1 · LOF · embedding
+M5,100,50,0.48,24.0,1.0,H2 · LOF · embedding
+M5,250,50,0.9,45.0,1.0,H1 · LOF · embedding
+M5,500,50,1.0,50.0,1.0,H1 · LOF · one-hot; model-only · LOF · embedding; H1 · LOF · embedding
+M5,1000,50,1.0,50.0,1.0,model-only · LOF · one-hot; H1 · LOF · one-hot; model-only · LOF · embedding (+3 more)
+M5,2000,50,1.0,50.0,1.0,prefilter A · IF · one-hot; model-only · LOF · one-hot; H1 · LOF · one-hot (+8 more)
+M6,25,125,0.027,3.4,0.2,JET-only
+M6,50,125,0.048,6.0,0.4,combined · IF · one-hot; combined · IF · embedding
+M6,100,125,0.05,6.2,0.8,JET-only
+M6,250,125,0.093,11.6,1.0,combined · AE · embedding
+M6,500,125,0.206,25.8,1.0,combined · IF · embedding
+M6,1000,125,0.304,38.0,1.0,combined · IF · one-hot
+M6,2000,125,0.462,57.8,1.0,combined · IF · embedding
+M7,25,30,0.4,12.0,0.833,H2 · LOF · one-hot; model-only · LOF · embedding
+M7,50,30,0.667,20.0,1.0,model-only · LOF · one-hot
+M7,100,30,1.0,30.0,1.0,model-only · AE · one-hot
+M7,250,30,1.0,30.0,1.0,model-only · AE · one-hot; H2 · AE · one-hot; model-only · IF · embedding (+1 more)
+M7,500,30,1.0,30.0,1.0,model-only · LOF · one-hot; model-only · AE · one-hot; H2 · AE · one-hot (+3 more)
+M7,1000,30,1.0,30.0,1.0,model-only · LOF · one-hot; H2 · LOF · one-hot; model-only · AE · one-hot (+5 more)
+M7,2000,30,1.0,30.0,1.0,model-only · LOF · one-hot; H2 · LOF · one-hot; model-only · AE · one-hot (+7 more)
+M8,25,12,0.0,0.0,1.0,none (no list finds any)
+M8,50,12,0.0,0.0,1.0,none (no list finds any)
+M8,100,12,0.0,0.0,1.0,none (no list finds any)
+M8,250,12,0.0,0.0,1.0,none (no list finds any)
+M8,500,12,0.0,0.0,1.0,none (no list finds any)
+M8,1000,12,0.0,0.0,1.0,none (no list finds any)
+M8,2000,12,0.017,0.2,1.0,H2 · AE · one-hot
