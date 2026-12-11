@@ -93,3 +93,59 @@ def test_tag_puts_labels_first():
     per_seed = m.evaluate(SCORES, LABELS, seeds=(0,), budget_map={"k4": 4})
     t = m.tag(per_seed, method="x", fy=2024)
     assert list(t.columns[:2]) == ["method", "fy"] and (t["method"] == "x").all()
+
+
+# --- notebook 07: type-aware metrics and paired bootstrap -----------------------------------------
+
+def test_fair_share_caps_preprint_example():
+    # preprint Section 3.2: k = 100, types of 10 / 30 / 200 / 400 -> caps 10 / 30 / 30 / 30
+    assert m.fair_share_caps([10, 30, 200, 400], 100).tolist() == [10, 30, 30, 30]
+    # budget larger than all anomalies -> every cap = the type size
+    assert m.fair_share_caps([5, 7], 100).tolist() == [5, 7]
+
+
+def test_type_metrics_by_hand():
+    # toy ledger of the module docstring; anomalies 0 and 3 are type M1, anomaly 6 is M7 outside the JETs
+    marking = np.array([1, 0, 0, 1, 0, 0, 7, 0, 0, 0])
+    jet = np.array([1, 1, 1, 1, 1, 0, 0, 0, 0, 0])
+    order = m.review_order(SCORES, seed=0)
+    t = m.type_metrics(order, marking, jet, k=4).set_index("marking")
+    # first 4 entries: 0 (M1), 1, 2, 3 (M1) -> M1 found twice, M7 not; caps at k = 4: 2 and 1
+    assert t.loc["M1", ["n", "f", "f_in", "f_out"]].tolist() == [2, 2, 2, 0]
+    assert t.loc["M7", ["n", "n_out", "f"]].tolist() == [1, 1, 0]
+    assert t.loc["all", "tc"] == 1
+    assert t.loc["all", "fsr"] == pytest.approx((1 + 0) / 2)        # M1 at its cap, M7 none
+    t7 = m.type_metrics(order, marking, jet, k=7).set_index("marking")
+    assert t7.loc["M7", ["f", "f_out"]].tolist() == [1, 1] and t7.loc["all", "fsr"] == 1.0
+
+
+def test_fsr_one_type_only_scores_its_weight():
+    # preprint: a list that spends the whole budget on one of four large types scores 0.25
+    marking = np.repeat([1, 2, 3, 4], 50)            # 4 types of 50 anomalies each
+    order = np.arange(200)                           # the first 50 reviewed entries are all of type 1
+    t = m.type_metrics(order, marking, np.ones(200), k=50).set_index("marking")   # caps 12.5 each
+    assert t.loc["all", "fsr"] == pytest.approx(0.25) and t.loc["all", "tc"] == 1
+
+
+def test_resampled_metrics_equal_plain_metrics_when_every_entry_once():
+    order = m.review_order(SCORES, seed=0)
+    got = m.resampled_metrics(order, LABELS, np.ones(10, int), ks=[4, 10])
+    assert got.tolist() == pytest.approx([0.5, 0.3, 2, 7, m.average_precision(order, LABELS)])
+
+
+def test_resampled_metrics_by_hand():
+    # entry 0 (anomaly) drawn twice, entry 2 not drawn: review order 0, 0, 1, 3, 4, 5, 6, 7, 8, 9
+    counts = np.array([2, 1, 0, 1, 1, 1, 1, 1, 1, 1])
+    order = m.review_order(SCORES, seed=0)
+    p4, fp4, ap = m.resampled_metrics(order, LABELS, counts, ks=[4])
+    assert (p4, fp4) == (0.75, 1)                    # 0, 0, 1, 3 -> 3 hits
+    assert ap == pytest.approx((1 / 1 + 2 / 2 + 3 / 4 + 4 / 7) / 4)   # 4 anomalies in the resampled year
+
+
+def test_bootstrap_is_paired():
+    # the same method under two names: every resample gives the same numbers -> difference exactly 0
+    orders = {"a": [m.review_order(SCORES, s) for s in (0, 1)], "b": [m.review_order(SCORES, s) for s in (0, 1)]}
+    out = m.bootstrap(orders, LABELS, ks=[4], n_boot=50, seed=0)
+    assert out["a"].shape == (50, 3) and np.array_equal(out["a"], out["b"])
+    lo, hi = m.paired_interval(out["a"][:, 0] - out["b"][:, 0])
+    assert lo == hi == 0
